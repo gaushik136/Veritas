@@ -2,14 +2,16 @@ import { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { analyzeText, extractUrl, extractImage, predict, detectAI } from '../services/api.js'
 import { saveAnalysis, getHistory } from '../services/history.js'
+import { useLanguage } from '../contexts/LanguageContext.jsx'
+import { t } from '../services/i18n.js'
 import Notice from '../components/Notice.jsx'
 import VerdictBadge from '../components/VerdictBadge.jsx'
 import PipelineSteps from '../components/PipelineSteps.jsx'
 
 const TABS = [
-  { id: 'text', label: 'Paste Text', icon: '✦' },
-  { id: 'url', label: 'Enter URL', icon: '⌁' },
-  { id: 'image', label: 'Upload Image', icon: '◈' },
+  { id: 'text', key: 'tab_text', icon: '✦' },
+  { id: 'url', key: 'tab_url', icon: '⌁' },
+  { id: 'image', key: 'tab_image', icon: '◈' },
 ]
 
 const ML_TASKS = ['fever_claim', 'liar_statement', 'tamil_xfact']
@@ -27,6 +29,7 @@ const SAMPLE_URLS = [
 
 export default function LandingPage() {
   const navigate = useNavigate()
+  const { lang } = useLanguage()
   const [tab, setTab] = useState('text')
   const [text, setText] = useState('')
   const [url, setUrl] = useState('')
@@ -68,13 +71,13 @@ export default function LandingPage() {
 
     // Validation
     if (tab === 'text') {
-      if (!text.trim()) { setError('Please enter some news text to analyze.'); return }
+      if (!text.trim()) { setError(t('err_enter_text', lang)); return }
       inputText = text.trim()
       inputMeta = { text: inputText }
     } else if (tab === 'url') {
-      if (!url.trim()) { setError('Please enter a valid article URL.'); return }
+      if (!url.trim()) { setError(t('err_enter_url', lang)); return }
     } else if (tab === 'image') {
-      if (!file) { setError('Please select or drop an image first.'); return }
+      if (!file) { setError(t('err_select_image', lang)); return }
     }
 
     setLoading(true)
@@ -85,7 +88,7 @@ export default function LandingPage() {
       if (tab === 'url') {
         const urlResult = await extractUrl(url.trim())
         if (!urlResult.extracted_text || urlResult.extracted_text.trim().length < 20) {
-          throw { code: 'no_content', message: 'No readable article text could be extracted from this URL. Try copying and pasting the text.' }
+          throw { code: 'no_content', message: t('err_no_content_url', lang) }
         }
         inputText = urlResult.extracted_text
         inputMeta = {
@@ -97,18 +100,18 @@ export default function LandingPage() {
       } else if (tab === 'image') {
         const imgResult = await extractImage(file)
         if (!imgResult.extracted_text || imgResult.extracted_text.trim().length < 5) {
-          throw { code: 'no_content', message: 'No readable text was detected in the image. Please upload a clear headline or article screenshot.' }
+          throw { code: 'no_content', message: t('err_no_content_img', lang) }
         }
         inputText = imgResult.extracted_text
         inputMeta = { filename: file.name, text: inputText }
       }
 
-      // Step 2: Gemini Analysis
+      // Step 2: AI Fact-Checking Analysis
       setActiveStep('gemini')
       let geminiResult = null
       let geminiError = null
       try {
-        geminiResult = await analyzeText(inputText)
+        geminiResult = await analyzeText(inputText, lang)
       } catch (err) {
         geminiError = { code: err.code, message: err.message }
       }
@@ -149,6 +152,7 @@ export default function LandingPage() {
       const id = saveAnalysis({
         ...inputMeta,
         inputType: tab,
+        output_lang: lang,
         gemini: geminiResult,
         ml: mlResults,
         ai_detection: aiDetectionResult,
@@ -162,7 +166,7 @@ export default function LandingPage() {
     } catch (err) {
       setLoading(false)
       setActiveStep(null)
-      setError(err.message || 'An unexpected error occurred during processing.')
+      setError(err.message || t('err_unexpected', lang))
     }
   }
 
@@ -180,34 +184,36 @@ export default function LandingPage() {
   const liveSteps = [
     {
       id: 'extract',
-      label: tab === 'url' ? 'Fetching Web Article' : tab === 'image' ? 'Gemini Vision OCR Extraction' : 'Content Received',
+      label: tab === 'url' ? t('step_extract_url', lang) : tab === 'image' ? t('step_extract_ocr', lang) : t('step_extract_text', lang),
       status: activeStep === 'extract' ? 'running' : activeStep ? 'done' : 'pending',
-      note: activeStep === 'extract' ? 'Fetching and parsing content…' : null,
+      note: activeStep === 'extract' ? t('note_fetching', lang) : null,
     },
     {
       id: 'gemini',
-      label: 'Gemini Fact-Checking Analysis',
+      label: t('step_analysis', lang),
       status: activeStep === 'gemini' ? 'running' : ['ai_detect', 'ml', 'report'].includes(activeStep) ? 'done' : 'pending',
-      note: activeStep === 'gemini' ? 'Extracting verifiable claims & source evidence…' : null,
+      note: activeStep === 'gemini' ? t('note_claims', lang) : null,
     },
     {
       id: 'ai_detect',
-      label: 'AI vs. Human Origin Detection',
+      label: t('step_ai_detect', lang),
       status: activeStep === 'ai_detect' ? 'running' : ['ml', 'report'].includes(activeStep) ? 'done' : 'pending',
-      note: activeStep === 'ai_detect' ? 'Analyzing linguistic patterns, perplexity & style…' : null,
+      note: activeStep === 'ai_detect' ? t('note_ai_detect', lang) : null,
     },
     {
       id: 'ml',
-      label: 'ML Classifier Grounding',
+      label: t('step_ml', lang),
       status: activeStep === 'ml' ? 'running' : activeStep === 'report' ? 'done' : 'pending',
-      note: activeStep === 'ml' ? 'Querying trained model registry…' : null,
+      note: activeStep === 'ml' ? t('note_ml', lang) : null,
     },
     {
       id: 'report',
-      label: 'Compiling Final Report',
+      label: t('step_report', lang),
       status: activeStep === 'report' ? 'running' : 'pending',
     },
   ]
+
+  const tickerItems = Array.isArray(t('ticker_items', lang)) ? t('ticker_items', lang) : ['Independent Verification']
 
   return (
     <div className="landing">
@@ -216,7 +222,7 @@ export default function LandingPage() {
         <div className="ticker__inner">
           {[...Array(2)].map((_, i) => (
             <div key={i} style={{ display: 'flex', gap: '64px' }}>
-              {['Independent Verification', 'Gemini-Powered Analysis', 'URL Fetching', 'Vision OCR', 'No Hallucinated URLs', 'Real-Time Evidence'].map((item, j) => (
+              {tickerItems.map((item, j) => (
                 <span key={j} className="ticker__item">
                   <span className="ticker__separator">◆</span>
                   {item}
@@ -232,13 +238,13 @@ export default function LandingPage() {
         <div className="container container--narrow">
           <div className="landing__eyebrow">
             <span>◆</span>
-            News Verification System
+            {t('eyebrow', lang)}
           </div>
           <h1 className="landing__title">
             VERI<em>TAS</em>
           </h1>
           <p className="landing__subtitle">
-            Independent verification. No assumptions. Every claim traced to real evidence.
+            {t('hero_subtitle', lang)}
           </p>
         </div>
       </div>
@@ -254,17 +260,17 @@ export default function LandingPage() {
         <div className="input-panel">
           {/* Tabs */}
           <div className="input-panel__tabs" role="tablist" aria-label="Input type">
-            {TABS.map(t => (
+            {TABS.map(tabItem => (
               <button
-                key={t.id}
+                key={tabItem.id}
                 role="tab"
-                aria-selected={tab === t.id}
-                className={`input-panel__tab ${tab === t.id ? 'input-panel__tab--active' : ''}`}
-                onClick={() => { setTab(t.id); setError(null) }}
+                aria-selected={tab === tabItem.id}
+                className={`input-panel__tab ${tab === tabItem.id ? 'input-panel__tab--active' : ''}`}
+                onClick={() => { setTab(tabItem.id); setError(null) }}
                 disabled={loading}
               >
-                <span aria-hidden="true">{t.icon}</span>
-                {t.label}
+                <span aria-hidden="true">{tabItem.icon}</span>
+                {t(tabItem.key, lang)}
               </button>
             ))}
           </div>
@@ -274,7 +280,7 @@ export default function LandingPage() {
             {loading ? (
               <div style={{ padding: '24px 8px' }}>
                 <h3 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '20px', textAlign: 'center' }}>
-                  Processing Verification Pipeline…
+                  {t('processing', lang)}
                 </h3>
                 <PipelineSteps steps={liveSteps} />
               </div>
@@ -284,7 +290,7 @@ export default function LandingPage() {
                   <>
                     <textarea
                       className="input textarea"
-                      placeholder="Paste news text, article content, or any claim to verify…"
+                      placeholder={t('placeholder_text', lang)}
                       value={text}
                       onChange={e => setText(e.target.value)}
                       maxLength={10000}
@@ -298,7 +304,7 @@ export default function LandingPage() {
                     <input
                       type="url"
                       className="input"
-                      placeholder="https://example.com/news-article"
+                      placeholder={t('placeholder_url', lang)}
                       value={url}
                       onChange={e => setUrl(e.target.value)}
                       aria-label="Article URL"
@@ -357,8 +363,8 @@ export default function LandingPage() {
                             <path d="M8 32l10-10 8 8 6-6 8 8"/>
                             <circle cx="18" cy="20" r="2"/>
                           </svg>
-                          <p className="drop-zone__text">Drop an image or click to browse</p>
-                          <p className="drop-zone__hint">PNG, JPEG, WebP · Gemini Multimodal Vision</p>
+                          <p className="drop-zone__text">{t('drop_title', lang)}</p>
+                          <p className="drop-zone__hint">{t('drop_hint', lang)}</p>
                         </>
                       )}
                     </div>
@@ -370,7 +376,7 @@ export default function LandingPage() {
                         style={{ fontSize: '0.75rem', padding: '4px 10px' }}
                         onClick={loadSampleImage}
                       >
-                        Load Sample News Headline Image
+                        {t('sample_image_btn', lang)}
                       </button>
                     </div>
                   </div>
@@ -388,7 +394,7 @@ export default function LandingPage() {
                     disabled={loading}
                     aria-busy={loading}
                   >
-                    Verify →
+                    {t('btn_verify', lang)}
                   </button>
                 </div>
               </form>
@@ -401,7 +407,7 @@ export default function LandingPage() {
       {history.length > 0 && (
         <div className="recent-section">
           <div className="container container--narrow">
-            <div className="section-title">Recent Analyses</div>
+            <div className="section-title">{t('recent_analyses', lang)}</div>
             <div className="history-list">
               {history.map(item => (
                 <a

@@ -21,8 +21,9 @@ from starlette.concurrency import run_in_threadpool
 from src.inference.engine import InferenceEngine, InferenceInputError, get_default_engine, SUPPORTED_TASKS
 from src.input_processing.image_ocr import ImageOCRError, MAX_UPLOAD_BYTES, extract_image
 from src.input_processing.url_extractor import URLExtractionError, extract_article
-from src.services.gemini_service import GeminiServiceError, GeminiAnalysisResult, analyze_news_text, _load_env_fallback
+from src.services.gemini_service import GeminiServiceError, GeminiAnalysisResult, _load_env_fallback
 from src.services.ai_detection_service import detect_ai_content
+from src.services.provider_manager import analyze_text as provider_analyze_text, provider_status
 
 # Ensure environment is loaded on import
 _load_env_fallback()
@@ -40,8 +41,9 @@ MAX_TEXT_REQUEST_BYTES = 48 * 1024
 
 
 class AnalyzeTextRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="ignore")   # allow optional output_lang
     text: str = Field(min_length=1, max_length=10_000)
+    output_lang: str | None = Field(default=None, max_length=10)
 
 
 class PredictRequest(BaseModel):
@@ -122,15 +124,15 @@ def create_app(engine_provider=get_default_engine) -> FastAPI:
             engine = request.app.state.engine_provider()
             loaded = list(engine.loaded_tasks)
         except Exception:
-            return JSONResponse(status_code=503, content={
-                "status": "not_ready",
-                "error": {"code": "model_unavailable", "message": "Classification models are not available."},
-            })
-        gemini_configured = bool(os.environ.get("LLM_API_KEY") or os.environ.get("GEMINI_API_KEY"))
+            loaded = []
+        status = provider_status()
         return JSONResponse(status_code=200, content={
             "status": "ready",
             "ml_tasks": loaded,
-            "gemini_configured": gemini_configured,
+            # Legacy compatibility
+            "gemini_configured": status["gemini_configured"],
+            # New provider fields
+            **status,
         })
 
     @app.post("/api/v1/analyze-text")
@@ -148,12 +150,16 @@ def create_app(engine_provider=get_default_engine) -> FastAPI:
             return _err("text_too_long" if too_long else "invalid_text",
                         "Text must be non-empty and ≤10,000 characters.", 413 if too_long else 422)
         try:
-            result = await run_in_threadpool(analyze_news_text, payload.text)
+            result, used_provider = await run_in_threadpool(
+                provider_analyze_text, payload.text, payload.output_lang
+            )
         except GeminiServiceError as exc:
             return _err(exc.code, str(exc), exc.status_code)
         except Exception as exc:
             return _err("analysis_error", f"Text analysis could not be completed: {str(exc)[:100]}", 500)
-        return result.model_dump()
+        data = result.model_dump()
+        data["provider_used"] = used_provider
+        return data
 
     @app.post("/api/v1/detect-ai")
     async def detect_ai_route(request: Request) -> Any:

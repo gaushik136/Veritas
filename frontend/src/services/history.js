@@ -13,6 +13,8 @@ export function saveAnalysis(entry) {
     credibility_score: entry.gemini?.credibility_score ?? null,
     summary: entry.gemini?.summary ?? '',
     language: entry.gemini?.language ?? 'en',
+    output_lang: entry.output_lang ?? null,
+    provider_used: entry.gemini?.provider_used ?? null,
     gemini: entry.gemini ?? null,
     ml: entry.ml ?? null,
     ai_detection: entry.ai_detection ?? null,

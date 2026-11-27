@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { getAnalysis } from '../services/history.js'
+import { useLanguage } from '../contexts/LanguageContext.jsx'
+import { t } from '../services/i18n.js'
 import CredibilityMeter from '../components/CredibilityMeter.jsx'
 import VerdictBadge from '../components/VerdictBadge.jsx'
 import ClaimCard from '../components/ClaimCard.jsx'
@@ -18,6 +20,7 @@ const ML_TASK_LABELS = {
 export default function ResultsPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { lang } = useLanguage()
   const [analysis, setAnalysis] = useState(null)
   const [notFound, setNotFound] = useState(false)
 
@@ -33,10 +36,10 @@ export default function ResultsPage() {
         <div className="container container--narrow">
           <div className="empty-state">
             <div className="empty-state__icon">◎</div>
-            <div className="empty-state__title">Analysis not found</div>
-            <p className="empty-state__text">This report may have been cleared from your browser history.</p>
+            <div className="empty-state__title">{t('analysis_unavail', lang)}</div>
+            <p className="empty-state__text">{t('analysis_cleared', lang)}</p>
             <button className="btn btn--ghost" style={{ marginTop: 16 }} onClick={() => navigate('/')}>
-              ← New Analysis
+              {t('btn_new_check', lang)}
             </button>
           </div>
         </div>
@@ -104,7 +107,7 @@ export default function ResultsPage() {
         {/* Toolbar */}
         <div className="report-toolbar">
           <div className="report-toolbar__left">
-            <div className="report-toolbar__title">Verification & Evidence Report</div>
+            <div className="report-toolbar__title">{t('report_title', lang)}</div>
             <div className="report-toolbar__meta">
               {new Date(timestamp).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
               {' · '}
@@ -113,20 +116,20 @@ export default function ResultsPage() {
           </div>
           <div className="report-toolbar__actions">
             <button className="btn btn--ghost btn--sm" onClick={() => navigate('/')}>
-              ← New Check
+              {t('btn_new_check', lang)}
             </button>
             <button className="btn btn--primary btn--sm" onClick={handleExport}>
-              Export Report (.md)
+              {t('btn_export', lang)}
             </button>
           </div>
         </div>
 
-        {/* Gemini error notice only if API failed */}
+        {/* Analysis error notice only if API failed */}
         {geminiError && (
           <div style={{ marginBottom: 20 }}>
             <Notice type="error">
-              <strong>Analysis Notice:</strong> {geminiError.message}
-              {geminiError.code === 'api_key_missing' && ' — Set LLM_API_KEY in backend/.env'}
+              <strong>{t('analysis_notice', lang)}</strong> {geminiError.message}
+              {geminiError.code === 'api_key_missing' && ' — Set GROQ_API_KEY or LLM_API_KEY in backend/.env'}
             </Notice>
           </div>
         )}
@@ -139,10 +142,10 @@ export default function ResultsPage() {
           />
           <div className="score-info">
             <div className="score-info__verdict">
-              {!hasGemini ? 'Analysis Unavailable' :
-               gemini.credibility_score >= 0.65 ? 'Verified Credible' :
-               gemini.credibility_score >= 0.35 ? 'Unsubstantiated / Inconclusive' :
-               'Fabricated / Fake News'}
+              {!hasGemini ? t('verdict_unavail', lang) :
+               gemini.credibility_score >= 0.65 ? t('verdict_credible', lang) :
+               gemini.credibility_score >= 0.35 ? t('verdict_unverified', lang) :
+               t('verdict_fake', lang)}
             </div>
             {gemini?.summary && (
               <p className="score-info__summary">{gemini.summary}</p>
@@ -151,6 +154,9 @@ export default function ResultsPage() {
               <VerdictBadge score={gemini?.credibility_score ?? null} size="lg" />
               {gemini?.language && (
                 <span className="tag tag--neutral">Lang: {gemini.language.toUpperCase()}</span>
+              )}
+              {gemini?.provider_used && (
+                <span className="tag tag--neutral">{gemini.provider_used.toUpperCase()}</span>
               )}
               {gemini?.model_used && (
                 <span className="tag tag--neutral">{gemini.model_used}</span>
@@ -169,7 +175,7 @@ export default function ResultsPage() {
         {hasAIDetection && (
           <section aria-labelledby="ai-detect-heading" style={{ marginBottom: 32 }}>
             <div className="section-title" id="ai-detect-heading">
-              AI vs. Human Origin Analysis
+              {t('section_ai_detect', lang)}
             </div>
             <AIDetectionCard result={ai_detection} />
           </section>
@@ -178,19 +184,19 @@ export default function ResultsPage() {
         {/* Claims & Why It's Fake with Evidence */}
         <section aria-labelledby="claims-heading">
           <div className="section-title" id="claims-heading">
-            Fact-Checked Claims & Evidence Breakdown
+            {t('section_claims', lang)}
             {hasAnyClaim && <span className="tag tag--neutral">{gemini.claims.length}</span>}
           </div>
 
           {!hasGemini ? (
             <div className="empty-state" style={{ padding: '32px 0' }}>
-              <div className="empty-state__title">No claims available</div>
-              <p className="empty-state__text">Fact-checking analysis could not be completed.</p>
+              <div className="empty-state__title">{t('no_claims', lang)}</div>
+              <p className="empty-state__text">{t('verdict_unavail', lang)}</p>
             </div>
           ) : !hasAnyClaim ? (
             <div className="empty-state" style={{ padding: '32px 0' }}>
-              <div className="empty-state__title">No verifiable claims found</div>
-              <p className="empty-state__text">No specific factual assertions could be isolated in the provided text.</p>
+              <div className="empty-state__title">{t('no_claims', lang)}</div>
+              <p className="empty-state__text">{t('no_claims_text', lang)}</p>
             </div>
           ) : (
             gemini.claims.map((claim, i) => (
@@ -202,18 +208,17 @@ export default function ResultsPage() {
         {/* Authoritative Reference Sources */}
         <section aria-labelledby="sources-heading" style={{ marginTop: 36 }}>
           <div className="section-title" id="sources-heading">
-            Authoritative Reference & Debunking Sources
+            {t('section_sources', lang)}
             {hasAnySource && <span className="tag tag--neutral">{gemini.sources.length}</span>}
           </div>
 
           {!hasGemini ? (
             <div className="empty-state" style={{ padding: '24px 0' }}>
-              <div className="empty-state__title">No reference sources available</div>
+              <div className="empty-state__title">{t('no_sources', lang)}</div>
             </div>
           ) : !hasAnySource ? (
             <div className="empty-state" style={{ padding: '24px 0' }}>
-              <div className="empty-state__title">No external sources cited</div>
-              <p className="empty-state__text">No specific third-party links were identified for this item.</p>
+              <div className="empty-state__title">{t('no_sources', lang)}</div>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -267,7 +272,7 @@ export default function ResultsPage() {
 
         {/* Input preview */}
         <section style={{ marginTop: 40 }}>
-          <div className="section-title">Submitted Content Preview</div>
+          <div className="section-title">{t('section_preview', lang)}</div>
           <div style={{
             padding: '16px 20px',
             background: 'var(--bg-subtle)',

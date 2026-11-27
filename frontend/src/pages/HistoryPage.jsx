@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getHistory, clearHistory } from '../services/history.js'
+import { useLanguage } from '../contexts/LanguageContext.jsx'
+import { t } from '../services/i18n.js'
 import VerdictBadge from '../components/VerdictBadge.jsx'
 
 export default function HistoryPage() {
   const navigate = useNavigate()
+  const { lang } = useLanguage()
   const [history, setHistory] = useState(() => getHistory())
 
   function handleClear() {
-    if (confirm('Clear all analysis history? This cannot be undone.')) {
+    if (confirm(t('confirm_clear', lang))) {
       clearHistory()
       setHistory([])
     }
@@ -19,18 +22,18 @@ export default function HistoryPage() {
       <div className="container container--narrow">
         <div className="report-toolbar">
           <div className="report-toolbar__left">
-            <div className="report-toolbar__title">Analysis History</div>
+            <div className="report-toolbar__title">{t('history_title', lang)}</div>
             <div className="report-toolbar__meta">
-              Stored locally in your browser · {history.length} {history.length === 1 ? 'analysis' : 'analyses'}
+              {t('history_meta', lang)} · {history.length} {history.length === 1 ? t('history_analysis', lang) : t('history_analyses', lang)}
             </div>
           </div>
           <div className="report-toolbar__actions">
             <button className="btn btn--ghost btn--sm" onClick={() => navigate('/')}>
-              + New
+              {t('btn_new', lang)}
             </button>
             {history.length > 0 && (
               <button className="btn btn--ghost btn--sm" onClick={handleClear} style={{ color: 'var(--refuted)' }}>
-                Clear All
+                {t('btn_clear_all', lang)}
               </button>
             )}
           </div>
@@ -39,14 +42,14 @@ export default function HistoryPage() {
         {history.length === 0 ? (
           <div className="empty-state">
             <div className="empty-state__icon">◎</div>
-            <div className="empty-state__title">No analyses yet</div>
-            <p className="empty-state__text">Submit an article to get started.</p>
+            <div className="empty-state__title">{t('history_empty', lang)}</div>
+            <p className="empty-state__text">{t('history_empty_text', lang)}</p>
             <button
               className="btn btn--primary"
               style={{ marginTop: 20 }}
               onClick={() => navigate('/')}
             >
-              Analyze an article →
+              {t('btn_analyze', lang)}
             </button>
           </div>
         ) : (
@@ -86,7 +89,7 @@ export default function HistoryPage() {
                       hour: '2-digit', minute: '2-digit'
                     })}
                     {' · '}{item.inputType}
-                    {item.language && item.language !== 'en' && ` · ${item.language.toUpperCase()}`}
+                    {(item.output_lang || item.language) && (item.output_lang || item.language) !== 'en' && ` · ${(item.output_lang || item.language).toUpperCase()}`}
                   </div>
                 </div>
                 <VerdictBadge score={item.credibility_score} />
@@ -108,7 +111,7 @@ export default function HistoryPage() {
         )}
 
         <div style={{ marginTop: 40, fontSize: '0.8rem', color: 'var(--text-disabled)', textAlign: 'center' }}>
-          History is stored only in this browser. It is never sent to any server.
+          {t('history_local_note', lang)}
         </div>
       </div>
     </div>

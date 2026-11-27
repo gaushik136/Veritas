@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { LanguageProvider } from './contexts/LanguageContext.jsx'
 import Navbar from './components/Navbar.jsx'
 import LandingPage from './pages/LandingPage.jsx'
 import WorkspacePage from './pages/WorkspacePage.jsx'
@@ -22,9 +23,11 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Navbar />
-      <AppRoutes />
-    </BrowserRouter>
+    <LanguageProvider>
+      <BrowserRouter>
+        <Navbar />
+        <AppRoutes />
+      </BrowserRouter>
+    </LanguageProvider>
   )
 }

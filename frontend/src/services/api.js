@@ -28,11 +28,14 @@ async function request(path, options = {}) {
   return data;
 }
 
-/** POST /api/v1/analyze-text — Gemini analysis */
-export async function analyzeText(text) {
+/** POST /api/v1/analyze-text — AI fact-checking analysis (Groq primary, Gemini fallback) */
+export async function analyzeText(text, outputLang = null) {
   return request('/api/v1/analyze-text', {
     method: 'POST',
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({
+      text,
+      ...(outputLang ? { output_lang: outputLang } : {}),
+    }),
   });
 }
 

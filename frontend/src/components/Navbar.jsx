@@ -1,9 +1,13 @@
 import { useState, useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { checkHealth } from '../services/api.js'
+import { useLanguage } from '../contexts/LanguageContext.jsx'
+import { t } from '../services/i18n.js'
+import LanguageSelector from './LanguageSelector.jsx'
 
 export default function Navbar() {
   const location = useLocation()
+  const { lang } = useLanguage()
   const [online, setOnline] = useState(null) // null=checking, true=online, false=offline
 
   useEffect(() => {
@@ -37,26 +41,29 @@ export default function Navbar() {
               to="/"
               className={`header__nav-link ${isActive('/') ? 'active' : ''}`}
             >
-              Analyze
+              {t('nav_analyze', lang)}
             </Link>
             <Link
               to="/history"
               className={`header__nav-link ${isActive('/history') ? 'active' : ''}`}
             >
-              History
+              {t('nav_history', lang)}
             </Link>
           </nav>
 
-          <div className="header__status" aria-live="polite">
-            <span
-              className={`status-dot ${
-                online === null ? '' :
-                online ? 'status-dot--online' : 'status-dot--offline'
-              }`}
-              aria-hidden="true"
-            />
-            {online === null ? 'Connecting…' :
-             online ? 'API Online' : 'API Offline'}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <LanguageSelector />
+            <div className="header__status" aria-live="polite">
+              <span
+                className={`status-dot ${
+                  online === null ? '' :
+                  online ? 'status-dot--online' : 'status-dot--offline'
+                }`}
+                aria-hidden="true"
+              />
+              {online === null ? t('api_connecting', lang) :
+               online ? t('api_online', lang) : t('api_offline', lang)}
+            </div>
           </div>
         </div>
       </div>

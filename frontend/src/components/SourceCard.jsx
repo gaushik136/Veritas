@@ -1,4 +1,6 @@
 /** SourceCard — displays verified reference sources with direct URLs and evidence context */
+import { useLanguage } from '../contexts/LanguageContext.jsx'
+import { t } from '../services/i18n.js'
 
 function getFavicon(url) {
   try {
@@ -18,6 +20,7 @@ function getDomain(url) {
 }
 
 export default function SourceCard({ source, index = 0 }) {
+  const { lang } = useLanguage()
   const hasRealUrl = source.url && source.url.startsWith('http')
   const domain = hasRealUrl ? getDomain(source.url) : null
   const favicon = hasRealUrl ? getFavicon(source.url) : null
@@ -51,13 +54,13 @@ export default function SourceCard({ source, index = 0 }) {
 
         {source.relevance && (
           <p className="source-card__relevance" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginTop: '4px' }}>
-            <strong style={{ color: 'var(--text)' }}>Reference Evidence:</strong> {source.relevance}
+            <strong style={{ color: 'var(--text)' }}>{t('reference_evidence', lang)}</strong> {source.relevance}
           </p>
         )}
 
         {hasRealUrl && (
           <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', color: '#2563eb', fontWeight: 500 }}>
-            <span>Open external source verification</span>
+            <span>{t('open_source', lang)}</span>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M7 17L17 7M17 7H7M17 7v10" />
             </svg>
