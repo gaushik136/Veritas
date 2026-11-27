@@ -64,7 +64,7 @@ export default function AIDetectionCard({ result }) {
             fontFamily: 'var(--font-mono)',
           }}
         >
-          {result.model_used ?? 'gemini-3.1-flash-lite'}
+          {result.model_used ?? 'qwen/qwen3.8-27b'}
           {result.analysis_time_ms > 0 && ` · ${result.analysis_time_ms}ms`}
         </span>
       </div>
@@ -177,7 +177,7 @@ export default function AIDetectionCard({ result }) {
           lineHeight: 1.5,
         }}
       >
-        AI origin detection is probabilistic. Results are based on linguistic pattern analysis by Gemini and may not be definitive.
+        AI-origin detection is a probabilistic linguistic assessment by Groq and cannot definitively prove authorship. Results should be treated as indicative signals only.
       </div>
     </div>
   )

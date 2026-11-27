@@ -233,6 +233,7 @@ def create_app(engine_provider=get_default_engine) -> FastAPI:
             "canonical_url": result.canonical_url,
             "article_title": result.title,
             "publisher": result.publisher,
+            "published_date": result.published_date,
             "extracted_text": result.text,
             "detected_language": result.language,
             "warnings": [w for w in result.warnings if w],
@@ -278,6 +279,8 @@ def create_app(engine_provider=get_default_engine) -> FastAPI:
             "filename": filename,
             "extracted_text": result.text,
             "detected_language": result.language,
+            "ocr_confidence": result.confidence,
+            "ocr_engine": result.engine,
             "warnings": result.warnings,
         }
 

@@ -1,60 +1,48 @@
-"""AI-generated content detection via Gemini analysis of linguistic patterns."""
+"""AI-origin linguistic assessment via Groq (probabilistic, not definitive)."""
 from __future__ import annotations
 import json
+import os
 import re
-import ssl
 import time
-import urllib.error
-import urllib.request
 from typing import Any
 
 from pydantic import BaseModel, Field
 
-from src.services.gemini_service import (
-    GEMINI_MODEL,
-    API_ROOT,
-    _get_api_key,
-    _sanitize_text,
-)
+from src.services.gemini_service import _load_env_fallback, _sanitize_text
 
-_AI_DETECTION_PROMPT = """You are an expert computational linguist specialising in distinguishing AI-generated text from human-written text.
+DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b"
 
-Analyse the provided text for signs that it was produced by a large language model (LLM) rather than a human author.
+_AI_DETECTION_PROMPT = """You are an expert computational linguist performing a probabilistic linguistic assessment to estimate whether text exhibits patterns common in LLM-generated writing versus human writing.
 
-Look for these AI indicators:
-1. Uniform, symmetrical sentence length with no natural variation
-2. Formulaic structure: intro → numbered points → conclusion
-3. Hedging phrases typical of LLMs: "It is worth noting", "It is important to understand", "In conclusion", "Furthermore", "Moreover", "It should be noted"
-4. Absence of personal anecdotes, emotions, typos, colloquialisms, or off-topic tangents
-5. Over-precise, well-balanced paragraph structure
-6. Repetitive transitional phrases used throughout
-7. Generic, authoritative-sounding language without named sources or first-person perspective
-8. Unnaturally perfect grammar and punctuation
+Important: Linguistic pattern analysis is probabilistic and CANNOT definitively prove authorship. Be conservative and transparent about uncertainty.
 
-Human writing indicators:
-- Sentence fragments, run-ons, or casual grammar
-- Personal voice, opinions, emotions
-- Inconsistent structure or tangents
-- Colloquial language, slang, or domain jargon
-- Real names, dates, locations with specificity
-- Typos or minor errors
+Look for AI-style patterns:
+1. Uniform, symmetrical sentence length with low natural variation
+2. Formulaic structure: intro -> numbered points -> conclusion
+3. Repetitive hedging/transition phrases ("It is worth noting", "Furthermore", "Moreover", "In conclusion")
+4. Absence of personal anecdotes, colloquialisms, or specific lived details
+5. Over-balanced, generic authoritative tone
+
+Look for human-style patterns:
+- Varied rhythm, sentence fragments, or casual phrasing
+- Personal voice, opinions, or specific concrete details
+- Natural structural irregularity or domain-specific idioms
 
 Return ONLY a valid JSON object (no markdown, no preamble):
 {
   "verdict": "likely_ai" | "likely_human" | "uncertain",
   "ai_probability": 0.0,
   "confidence": 0.0,
-  "indicators": ["list", "of", "specific", "linguistic", "flags", "found"],
-  "explanation": "2-3 sentence narrative explaining the detection reasoning."
+  "indicators": ["list", "of", "specific", "linguistic", "signals"],
+  "explanation": "2-3 sentence explanation noting that this is a probabilistic linguistic assessment, not definitive proof."
 }
 
 Rules:
 - verdict must be exactly one of: "likely_ai", "likely_human", "uncertain"
-- ai_probability: float 0.0-1.0 (probability text is AI-generated)
-- confidence: float 0.0-1.0 (how confident you are in this assessment)
-- indicators: list of 2-6 specific strings describing exact linguistic signals found (or not found) in the text
-- explanation: honest, evidence-based reasoning — no guessing
-- If the text is too short (<50 words) to reliably classify, set verdict to "uncertain" and explain why"""
+- ai_probability: float 0.0-1.0
+- confidence: float 0.0-1.0 (keep modest; never claim 1.0 certainty)
+- indicators: 2-5 concise strings describing observed linguistic signals
+- If text is too short (<30 words) or ambiguous, set verdict to "uncertain"."""
 
 
 class AIDetectionResult(BaseModel):
@@ -63,7 +51,7 @@ class AIDetectionResult(BaseModel):
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     indicators: list[str] = Field(default_factory=list)
     explanation: str = ""
-    model_used: str = GEMINI_MODEL
+    model_used: str = DEFAULT_GROQ_MODEL
     analysis_time_ms: int = 0
 
 
@@ -71,18 +59,21 @@ _VALID_VERDICTS = {"likely_ai", "likely_human", "uncertain"}
 
 
 def detect_ai_content(text: str) -> AIDetectionResult:
-    """Detect whether the given text is AI-generated or human-written."""
+    """Assess whether text exhibits AI-like or human-like linguistic patterns via Groq."""
     start = time.time()
+    _load_env_fallback()
 
-    try:
-        api_key = _get_api_key()
-    except Exception:
+    api_key = os.environ.get("GROQ_API_KEY", "").strip()
+    model = os.environ.get("GROQ_MODEL", DEFAULT_GROQ_MODEL).strip() or DEFAULT_GROQ_MODEL
+
+    if not api_key:
         return AIDetectionResult(
             verdict="uncertain",
             ai_probability=0.5,
             confidence=0.0,
-            indicators=["AI detection service unavailable — API key not configured"],
-            explanation="AI origin detection could not be completed: API key missing.",
+            indicators=["AI-origin assessment unavailable — GROQ_API_KEY not configured"],
+            explanation="AI-origin linguistic assessment could not be completed because GROQ_API_KEY is missing.",
+            model_used=model,
         )
 
     sanitized = _sanitize_text(text)
@@ -92,7 +83,8 @@ def detect_ai_content(text: str) -> AIDetectionResult:
             ai_probability=0.5,
             confidence=0.0,
             indicators=["No text provided"],
-            explanation="No text was provided for AI origin detection.",
+            explanation="No text was provided for AI-origin assessment.",
+            model_used=model,
         )
 
     if len(sanitized.split()) < 15:
@@ -100,70 +92,48 @@ def detect_ai_content(text: str) -> AIDetectionResult:
             verdict="uncertain",
             ai_probability=0.5,
             confidence=0.2,
-            indicators=["Text too short for reliable classification"],
-            explanation="The input is too short to reliably determine AI vs. human origin. At least 15–20 words are needed.",
+            indicators=["Text too short for reliable linguistic assessment"],
+            explanation="The input is too short (<15 words) to reliably assess AI vs. human linguistic patterns.",
+            model_used=model,
         )
 
-    url = f"{API_ROOT}{GEMINI_MODEL}:generateContent"
-    payload: dict[str, Any] = {
-        "systemInstruction": {
-            "parts": [{"text": _AI_DETECTION_PROMPT}]
-        },
-        "contents": [
-            {
-                "role": "user",
-                "parts": [{"text": f"Analyse this text for AI vs. human origin:\n\n{sanitized}"}]
-            }
-        ],
-        "generationConfig": {
-            "temperature": 0.1,
-            "maxOutputTokens": 1024,
-            "responseMimeType": "application/json",
-        },
-    }
-
-    req_data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    request = urllib.request.Request(
-        url,
-        data=req_data,
-        headers={
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "x-goog-api-key": api_key,
-        },
-        method="POST",
-    )
-    ctx = ssl.create_default_context()
+    try:
+        import groq
+    except ImportError:
+        return AIDetectionResult(
+            verdict="uncertain",
+            ai_probability=0.5,
+            confidence=0.0,
+            indicators=["Groq SDK not installed"],
+            explanation="AI-origin assessment unavailable because the groq package is not installed.",
+            model_used=model,
+        )
 
     try:
-        with urllib.request.urlopen(request, timeout=30, context=ctx) as response:
-            raw_body = response.read(32 * 1024)
-            res_json = json.loads(raw_body.decode("utf-8"))
+        client = groq.Groq(api_key=api_key, timeout=25.0)
+        completion = client.chat.completions.create(
+            model=model,
+            messages=[
+                {"role": "system", "content": _AI_DETECTION_PROMPT},
+                {"role": "user", "content": f"Assess the linguistic patterns of this text:\n\n{sanitized[:6000]}"},
+            ],
+            temperature=0.1,
+            max_tokens=1024,
+            response_format={"type": "json_object"},
+        )
+        raw_text = (completion.choices[0].message.content or "").strip()
+        raw_text = re.sub(r"^```(?:json)?\s*", "", raw_text)
+        raw_text = re.sub(r"\s*```$", "", raw_text)
+        data: dict[str, Any] = json.loads(raw_text)
     except Exception as exc:
         return AIDetectionResult(
             verdict="uncertain",
             ai_probability=0.5,
             confidence=0.0,
-            indicators=["AI detection API call failed"],
-            explanation=f"AI origin detection encountered a network or API error: {str(exc)[:120]}",
-        )
-
-    try:
-        candidates = res_json.get("candidates", [])
-        if not candidates:
-            raise ValueError("No candidates")
-        parts = candidates[0].get("content", {}).get("parts", [])
-        text_content = "".join(p.get("text", "") for p in parts).strip()
-        text_content = re.sub(r"^```(?:json)?\s*", "", text_content)
-        text_content = re.sub(r"\s*```$", "", text_content)
-        data = json.loads(text_content)
-    except Exception as exc:
-        return AIDetectionResult(
-            verdict="uncertain",
-            ai_probability=0.5,
-            confidence=0.0,
-            indicators=["Failed to parse AI detection response"],
-            explanation=f"AI origin detection response could not be parsed: {str(exc)[:120]}",
+            indicators=["AI-origin assessment request failed"],
+            explanation=f"AI-origin assessment could not be completed: {str(exc)[:120]}",
+            model_used=model,
+            analysis_time_ms=int((time.time() - start) * 1000),
         )
 
     elapsed_ms = int((time.time() - start) * 1000)
@@ -173,14 +143,12 @@ def detect_ai_content(text: str) -> AIDetectionResult:
         verdict = "uncertain"
 
     try:
-        ai_prob = float(data.get("ai_probability", 0.5))
-        ai_prob = max(0.0, min(1.0, ai_prob))
+        ai_prob = max(0.0, min(1.0, float(data.get("ai_probability", 0.5))))
     except Exception:
         ai_prob = 0.5
 
     try:
-        conf = float(data.get("confidence", 0.5))
-        conf = max(0.0, min(1.0, conf))
+        conf = max(0.0, min(0.95, float(data.get("confidence", 0.5))))
     except Exception:
         conf = 0.5
 
@@ -199,6 +167,6 @@ def detect_ai_content(text: str) -> AIDetectionResult:
         confidence=conf,
         indicators=indicators,
         explanation=explanation,
-        model_used=GEMINI_MODEL,
+        model_used=model,
         analysis_time_ms=elapsed_ms,
     )
