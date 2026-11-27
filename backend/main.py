@@ -23,6 +23,7 @@ from src.input_processing.image_ocr import ImageOCRError, MAX_UPLOAD_BYTES, extr
 from src.input_processing.url_extractor import URLExtractionError, extract_article
 from src.services.analysis_schemas import AnalysisServiceError, ClaimAnalysisResult, load_env_fallback
 from src.services.ai_detection_service import detect_ai_content
+from src.services.audio_transcription import AudioTranscript, MAX_AUDIO_BYTES, transcribe_audio
 from src.services.provider_manager import analyze_text as provider_analyze_text, provider_status
 
 # Ensure environment is loaded on import
@@ -154,7 +155,7 @@ def create_app(engine_provider=get_default_engine) -> FastAPI:
             return _err(exc.code, str(exc), exc.status_code)
         except Exception as exc:
             return _err("analysis_error", f"Text analysis could not be completed: {str(exc)[:100]}", 500)
-        data = result.model_dump()
+        data = result.model_dump(mode="json")
         data["provider_used"] = used_provider
         return data
 
@@ -177,6 +178,24 @@ def create_app(engine_provider=get_default_engine) -> FastAPI:
         except Exception as exc:
             return _err("detection_error", f"AI detection could not be completed: {str(exc)[:100]}", 500)
         return result.model_dump()
+
+    @app.post("/api/v1/transcribe-audio", response_model=AudioTranscript)
+    async def transcribe_audio_route(request: Request) -> Any:
+        content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        if content_type != "application/octet-stream" and not content_type.startswith("audio/"):
+            return _err("invalid_content_type", "Send the audio file as the request body.", 415)
+        try:
+            data = await _read_limited(request, MAX_AUDIO_BYTES)
+        except ValueError as exc:
+            if str(exc) == "invalid_content_length":
+                return _err("invalid_content_length", "Invalid audio upload size.", 400)
+            return _err("audio_too_large", "Audio must be 20 MiB or smaller.", 413)
+        try:
+            return await run_in_threadpool(
+                transcribe_audio, data, request.query_params.get("format", ""), request.query_params.get("language", "")
+            )
+        except AnalysisServiceError as exc:
+            return _err(exc.code, str(exc), exc.status_code)
 
     @app.post("/api/v1/predict")
     async def predict(request: Request) -> Any:

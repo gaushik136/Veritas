@@ -1,0 +1,71 @@
+﻿export function percentage(value) {
+  return Number.isFinite(value) && value >= 0 && value <= 1 ? Math.round(value * 100) : null;
+}
+
+const VERDICTS = new Set(['supported', 'refuted', 'unverified', 'insufficient_evidence', 'misleading']);
+export const RELATIONSHIPS = {
+  supports: { label: 'Supports', name: 'Supporting evidence', color: 'var(--report-supported)' },
+  contradicts: { label: 'Contradicts', name: 'Contradicting evidence', color: 'var(--report-refuted)' },
+  neutral: { label: 'Neutral context', name: 'Neutral context', color: 'var(--report-accent)' },
+  insufficient: { label: 'Insufficient', name: 'Insufficient evidence', color: 'var(--report-neutral)' },
+};
+
+export const EVIDENCE_STATES = {
+  retrieved: 'Decisive evidence retrieved',
+  limited: 'Limited evidence',
+  conflicting: 'Conflicting evidence',
+  no_evidence: 'No evidence found',
+  retrieval_failed: 'Retrieval failed',
+  unavailable: 'Search unavailable',
+};
+
+export const EVIDENCE_ISSUES = {
+  search_rate_limited: 'The search provider rate-limited retrieval.',
+  search_access_denied: 'The search provider rejected access. Check the server configuration.',
+  search_failed: 'The search provider could not complete the lookup.',
+  search_invalid_response: 'The search provider returned an unreadable response.',
+  assessment_failed: 'Groq could not assess the retrieved passages.',
+  assessment_rate_limited: 'Groq rate-limited the evidence assessment.',
+  assessment_incomplete: 'Some retrieved passages could not be assessed.',
+};
+
+export function sourceUrl(value) {
+  if (typeof value !== 'string') return null;
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function evidenceScore(entry) {
+  const analysis = entry.gemini;
+  if (!analysis?.evidence_report || analysis.credibility_score_available !== true) return null;
+  return Number.isFinite(analysis.credibility_score) ? analysis.credibility_score : null;
+}
+
+export function normalizeClaim(claim) {
+  const verdict = VERDICTS.has(claim.verdict) ? claim.verdict : 'unknown';
+  const items = Array.isArray(claim.evidence_items) ? claim.evidence_items : [];
+  return {
+    text: claim.text || claim.claim,
+    language: claim.language,
+    verdict,
+    confidence: claim.confidence_available === true ? percentage(claim.confidence) : null,
+    explanation: claim.explanation,
+    reason: claim.why_fake || claim.refutation_reason,
+    evidenceStatus: Object.hasOwn(EVIDENCE_STATES, claim.evidence_status) ? claim.evidence_status : null,
+    evidenceIssue: EVIDENCE_ISSUES[claim.evidence_issue],
+    evidenceItems: items.filter(item => item && typeof item.excerpt === 'string' && item.excerpt.trim()
+      && Object.hasOwn(RELATIONSHIPS, item.relationship) && sourceUrl(item.url)),
+  };
+}
+
+export function countBy(items, field) {
+  const counts = new Map();
+  for (const item of items) {
+    counts.set(item[field], (counts.get(item[field]) ?? 0) + 1);
+  }
+  return counts;
+}

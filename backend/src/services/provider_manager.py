@@ -12,6 +12,7 @@ from src.services.analysis_schemas import (
     load_env_fallback,
 )
 from src.services.lang_utils import detect_language, validate_output_language
+from src.services.evidence_retrieval import provider_configuration
 
 
 def _groq_configured() -> bool:
@@ -51,9 +52,11 @@ def provider_status() -> dict:
         load_env_fallback()
         groq_model = os.environ.get("GROQ_MODEL", "qwen/qwen3.8-27b").strip()
 
+    evidence_provider, _ = provider_configuration()
     return {
         "primary_provider": "groq",
         "groq_configured": groq_ok,
         "groq_model": groq_model,
         "supported_languages": ["en", "ta", "hi"],
+        "evidence_provider": evidence_provider,
     }

@@ -1,296 +1,296 @@
-import { useEffect, useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import { getAnalysis } from '../services/history.js'
-import { useLanguage } from '../contexts/LanguageContext.jsx'
-import { t } from '../services/i18n.js'
-import CredibilityMeter from '../components/CredibilityMeter.jsx'
-import VerdictBadge from '../components/VerdictBadge.jsx'
-import ClaimCard from '../components/ClaimCard.jsx'
-import SourceCard from '../components/SourceCard.jsx'
-import AIDetectionCard from '../components/AIDetectionCard.jsx'
-import AnalysisGraphs from '../components/AnalysisGraphs.jsx'
-import Notice from '../components/Notice.jsx'
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  AlertTriangle, ArrowLeft, Bot, Download, ExternalLink, FileText,
+  HelpCircle, Info, Share2, ShieldCheck,
+} from 'lucide-react';
+import AppShell from '../components/AppShell.jsx';
+import WorkspaceHero from '../components/WorkspaceHero.jsx';
+import { ReportClaim, ReportMeter, VerdictDistribution } from '../components/InvestigationResults.jsx';
+import EvidenceExplorer from '../components/EvidenceExplorer.jsx';
+import { getAnalysis } from '../services/history.js';
+import { formatAudioTime } from '../services/audio.js';
+import { EVIDENCE_STATES, evidenceScore, normalizeClaim, percentage, sourceUrl } from '../services/reportData.js';
+import '../styles/report.css';
 
-const ML_TASK_LABELS = {
-  fever_claim: 'FEVER Claim Check',
-  liar_statement: 'LIAR Dataset',
-  tamil_xfact: 'Tamil XFact',
+const INPUT_TYPES = { text: 'Text', url: 'URL', image: 'Image', audio: 'Audio' };
+
+function reportVerdict(score, archived) {
+  if (archived) return { label: 'Historical model assessment', color: 'var(--report-neutral)' };
+  if (score === null) return { label: 'Uncertain claims remain', color: 'var(--report-neutral)' };
+  if (score === 100) return { label: 'All claims supported', color: 'var(--report-supported)' };
+  if (score === 0) return { label: 'All claims contradicted', color: 'var(--report-refuted)' };
+  return { label: 'Mixed claim verdicts', color: 'var(--report-amber)' };
 }
 
 export default function ResultsPage() {
-  const { id } = useParams()
-  const navigate = useNavigate()
-  const { lang } = useLanguage()
-  const [analysis, setAnalysis] = useState(null)
-  const [notFound, setNotFound] = useState(false)
+  const { id } = useParams();
+  const entry = getAnalysis(id);
 
-  useEffect(() => {
-    const data = getAnalysis(id)
-    if (!data) { setNotFound(true); return }
-    setAnalysis(data)
-  }, [id])
-
-  if (notFound) {
-    return (
-      <div className="results">
-        <div className="container container--narrow">
-          <div className="empty-state">
-            <div className="empty-state__icon">◎</div>
-            <div className="empty-state__title">{t('analysis_unavail', lang)}</div>
-            <p className="empty-state__text">{t('analysis_cleared', lang)}</p>
-            <button className="btn btn--ghost" style={{ marginTop: 16 }} onClick={() => navigate('/')}>
-              {t('btn_new_check', lang)}
-            </button>
-          </div>
+  return (
+    <AppShell title="Investigation Report">
+      {entry ? <InvestigationReport key={id} entry={entry} /> : (
+        <div className="report-not-found">
+          <AlertTriangle size={36} style={{ color: 'var(--accent)' }} />
+          <h2>Investigation not found</h2>
+          <p>This report may have been cleared from history.</p>
+          <Link className="btn btn--primary" to="/history">View History</Link>
         </div>
-      </div>
-    )
-  }
+      )}
+    </AppShell>
+  );
+}
 
-  if (!analysis) {
-    return (
-      <div className="results">
-        <div className="container container--narrow">
-          <div className="skeleton" style={{ height: 180, marginBottom: 24 }} />
-          <div className="skeleton" style={{ height: 100, marginBottom: 12 }} />
-          <div className="skeleton" style={{ height: 100 }} />
-        </div>
-      </div>
-    )
-  }
+function InvestigationReport({ entry }) {
+  const navigate = useNavigate();
+  const analysis = entry.gemini || {};
+  const evidenceReport = analysis.evidence_report;
+  const archived = !evidenceReport;
+  const [tab, setTab] = useState(archived ? 'claims' : 'sources');
+  const [filter, setFilter] = useState('all');
+  const claims = (analysis.claims || []).map(normalizeClaim);
+  const sources = (analysis.sources || []).filter(source => source && sourceUrl(source.url));
+  const score = percentage(evidenceScore(entry));
+  const verdict = claims.length ? reportVerdict(score, archived) : { label: 'No claims to assess', color: 'var(--report-neutral)' };
+  const summary = analysis.summary || entry.summary;
+  const reportDate = new Date(entry.timestamp).toLocaleString();
+  const inputType = INPUT_TYPES[entry.inputType] || entry.inputType;
+  const aiProbability = percentage(entry.ai_detection?.ai_probability);
+  const aiConfidence = percentage(entry.ai_detection?.confidence);
+  const shownClaims = claims.map((claim, index) => ({ claim, index }))
+    .filter(({ claim }) => filter === 'all' || claim.verdict === filter);
 
-  const { gemini, ml, ai_detection, errors, inputType, inputPreview, timestamp } = analysis
-  const geminiError = errors?.gemini
-  const hasGemini = !!gemini
-  const hasAnyClaim = hasGemini && gemini.claims?.length > 0
-  const hasAnySource = hasGemini && gemini.sources?.length > 0
-  const mlTaskKeys = Object.keys(ml || {})
-  const hasML = mlTaskKeys.length > 0
-  const hasAIDetection = !!ai_detection
+  const tabs = [
+    { key: 'claims', label: `Claim Analysis (${claims.length})` },
+    { key: 'sources', label: archived ? 'Archived Source Suggestions' : 'Evidence Explorer' },
+    ...(entry.transcript ? [{ key: 'transcript', label: 'Transcript' }] : []),
+    { key: 'methodology', label: 'Methodology' },
+    { key: 'limitations', label: 'Limitations' },
+  ];
+
+  function handleShare() {
+    if (navigator.share) {
+      navigator.share({ title: 'VERITAS Investigation Report', text: summary || '', url: window.location.href });
+    } else {
+      navigator.clipboard.writeText(window.location.href);
+    }
+  }
 
   function handleExport() {
-    const lines = [
-      `# VERITAS Analysis & Evidence Report`,
-      `Date: ${new Date(timestamp).toLocaleString()}`,
-      `Input Mode: ${inputType.toUpperCase()}`,
-      `Content Preview: ${inputPreview}`,
+    const content = [
+      '# VERITAS Investigation Report',
+      `Date: ${reportDate}`,
+      `Input Type: ${inputType}`,
+      `Language: ${entry.output_lang || entry.language}`,
+      `Share of claims supported: ${score === null ? 'Unavailable' : `${score}%`}`,
+      `Verdict: ${verdict.label}`,
       '',
-      `## Credibility Score: ${gemini?.credibility_score != null ? Math.round(gemini.credibility_score * 100) + '/100' : 'N/A'}`,
+      '## Summary',
+      summary || '',
+      ...(entry.transcript ? ['', '## Reviewed Transcript', entry.transcript] : []),
       '',
-      gemini?.summary ? `## Executive Fact-Check Summary\n${gemini.summary}` : '',
-      '',
-      hasAIDetection ? `## AI vs. Human Origin Detection\n- Verdict: ${ai_detection.verdict?.toUpperCase()}\n- AI Probability: ${Math.round((ai_detection.ai_probability ?? 0.5) * 100)}%\n- Confidence: ${Math.round((ai_detection.confidence ?? 0) * 100)}%\n- Explanation: ${ai_detection.explanation || 'N/A'}\n- Indicators: ${(ai_detection.indicators || []).join(', ')}` : '',
-      '',
-      hasAnyClaim ? `## Extracted Claims & Verification\n${gemini.claims.map(c => `- [${c.verdict.toUpperCase()}] "${c.text}" (Confidence: ${Math.round(c.confidence * 100)}%)\n  *Explanation:* ${c.explanation}\n  ${c.why_fake && c.why_fake !== 'N/A: Verified factual' ? `*Why Fake:* ${c.why_fake}\n  ` : ''}${c.evidence ? `*Evidence:* ${c.evidence}` : ''}`).join('\n\n')}` : '',
-      '',
-      hasAnySource ? `## Corroborating & Reference Sources\n${gemini.sources.map(s => `- **${s.title}**: ${s.url}\n  *Relevance:* ${s.relevance}`).join('\n\n')}` : '',
-      '',
-      hasML ? `## ML Model Classifications\n${mlTaskKeys.map(t => {
-        const r = ml[t]
-        return `### ${ML_TASK_LABELS[t] || t}\nLabel: ${r.label}\nConfidence: ${Math.round(r.confidence * 100)}%`
-      }).join('\n\n')}` : '',
-      '',
-      geminiError ? `## ⚠ Notice\n${geminiError.message}` : '',
-    ].filter(Boolean).join('\n')
-
-    const blob = new Blob([lines], { type: 'text/markdown' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `veritas-evidence-report-${id}.md`
-    a.click()
-    URL.revokeObjectURL(a.href)
+      '## Claims',
+      ...claims.map((claim, i) => [
+        `### Claim ${i + 1}: ${claim.text || 'Claim text unavailable'}`,
+        `Verdict: ${claim.verdict}`,
+        `Evidence status: ${EVIDENCE_STATES[claim.evidenceStatus] || 'Historical model assessment'}`,
+        `Confidence: ${claim.confidence === null ? 'N/A' : `${claim.confidence}%`}`,
+        `Explanation: ${claim.explanation || ''}`,
+        ...claim.evidenceItems.flatMap(item => [
+          '',
+          `- ${item.relationship} · ${item.title} (${item.publisher || item.domain})`,
+          `  Original URL: ${item.url}`,
+          ...(item.publication_date ? [`  Published: ${item.publication_date}`] : []),
+          `  Retrieved: ${item.retrieved_at} · ${item.attribution}`,
+          `  Source language: ${item.language || 'Unknown'}`,
+          `  > ${item.excerpt}`,
+          `  ${item.explanation}`,
+        ]),
+        '',
+      ].join('\n')),
+    ].join('\n');
+    const url = URL.createObjectURL(new Blob([content], { type: 'text/markdown' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `veritas-report-${entry.id}.md`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   return (
-    <div className="results page-enter">
-      <div className="container container--narrow">
-        {/* Toolbar */}
-        <div className="report-toolbar">
-          <div className="report-toolbar__left">
-            <div className="report-toolbar__title">{t('report_title', lang)}</div>
-            <div className="report-toolbar__meta">
-              {new Date(timestamp).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
-              {' · '}
-              <span style={{ textTransform: 'uppercase', fontWeight: 600 }}>{inputType}</span>
-            </div>
-          </div>
-          <div className="report-toolbar__actions">
-            <button className="btn btn--ghost btn--sm" onClick={() => navigate('/')}>
-              {t('btn_new_check', lang)}
-            </button>
-            <button className="btn btn--primary btn--sm" onClick={handleExport}>
-              {t('btn_export', lang)}
-            </button>
-          </div>
+    <div className="report-layout investigation-report">
+      <WorkspaceHero title="Verification report" subtitle={`${inputType} investigation · ${reportDate}`} icon={ShieldCheck} eyebrow="Investigation findings" />
+      <header className="report-header-bar">
+        <button className="btn btn--ghost btn--sm" onClick={() => navigate(-1)} type="button">
+          <ArrowLeft size={14} /> Back to Investigations
+        </button>
+        <div className="report-header-actions">
+          <span className="report-meta-chip">{inputType}</span>
+          {(entry.output_lang || entry.language) && <span className="report-meta-chip" title="Report language preference">{entry.output_lang || entry.language}</span>}
+          <button className="btn btn--secondary btn--sm" onClick={handleShare} type="button"><Share2 size={13} /> Share</button>
+          <button className="btn btn--secondary btn--sm" onClick={handleExport} type="button"><Download size={13} /> Export</button>
         </div>
+      </header>
 
-        {/* Analysis error notice only if API failed */}
-        {geminiError && (
-          <div style={{ marginBottom: 20 }}>
-            <Notice type="error">
-              <strong>{t('analysis_notice', lang)}</strong> {geminiError.message}
-              {geminiError.code === 'api_key_missing' && ' — Set GROQ_API_KEY or LLM_API_KEY in backend/.env'}
-            </Notice>
-          </div>
-        )}
-
-        {/* Score hero */}
-        <div className="score-hero">
-          <CredibilityMeter
-            score={gemini?.credibility_score ?? null}
-            size={120}
-          />
-          <div className="score-info">
-            <div className="score-info__verdict">
-              {!hasGemini ? t('verdict_unavail', lang) :
-               gemini.credibility_score >= 0.65 ? t('verdict_credible', lang) :
-               gemini.credibility_score >= 0.35 ? t('verdict_unverified', lang) :
-               t('verdict_fake', lang)}
-            </div>
-            {gemini?.summary && (
-              <p className="score-info__summary">{gemini.summary}</p>
-            )}
-            <div className="score-info__meta">
-              <VerdictBadge score={gemini?.credibility_score ?? null} size="lg" />
-              {gemini?.language && (
-                <span className="tag tag--neutral">Lang: {gemini.language.toUpperCase()}</span>
-              )}
-              {gemini?.provider_used && (
-                <span className="tag tag--neutral">{gemini.provider_used.toUpperCase()}</span>
-              )}
-              {gemini?.model_used && (
-                <span className="tag tag--neutral">{gemini.model_used}</span>
-              )}
-              {gemini?.analysis_time_ms > 0 && (
-                <span className="tag tag--neutral">{gemini.analysis_time_ms}ms</span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Visual Process & Analytics Graphs */}
-        <AnalysisGraphs gemini={gemini} aiDetection={ai_detection} />
-
-        {/* AI Origin Detection */}
-        {hasAIDetection && (
-          <section aria-labelledby="ai-detect-heading" style={{ marginBottom: 32 }}>
-            <div className="section-title" id="ai-detect-heading">
-              {t('section_ai_detect', lang)}
-            </div>
-            <AIDetectionCard result={ai_detection} />
-          </section>
-        )}
-
-        {/* Claims & Why It's Fake with Evidence */}
-        <section aria-labelledby="claims-heading">
-          <div className="section-title" id="claims-heading">
-            {t('section_claims', lang)}
-            {hasAnyClaim && <span className="tag tag--neutral">{gemini.claims.length}</span>}
-          </div>
-
-          {!hasGemini ? (
-            <div className="empty-state" style={{ padding: '32px 0' }}>
-              <div className="empty-state__title">{t('no_claims', lang)}</div>
-              <p className="empty-state__text">{t('verdict_unavail', lang)}</p>
-            </div>
-          ) : !hasAnyClaim ? (
-            <div className="empty-state" style={{ padding: '32px 0' }}>
-              <div className="empty-state__title">{t('no_claims', lang)}</div>
-              <p className="empty-state__text">{t('no_claims_text', lang)}</p>
-            </div>
-          ) : (
-            gemini.claims.map((claim, i) => (
-              <ClaimCard key={i} claim={claim} index={i} />
-            ))
-          )}
+      {archived && <div className="alert-banner alert-banner--info"><Info size={17} /> This report predates live retrieval. Its saved verdicts and source suggestions are historical model output.</div>}
+      <div className="report-overview">
+        <section className="report-panel report-overview__assessment">
+          <p className="report-overview__timestamp">{reportDate}</p>
+          <h2>Credibility assessment</h2>
+          <span className="report-overview__verdict" style={{ '--assessment-color': verdict.color }}><ShieldCheck size={17} /> {verdict.label}</span>
+          {summary && <p className="report-overview__summary">{summary}</p>}
+          {score !== null && <ReportMeter label="Share of claims supported" value={score} color={verdict.color} />}
+          {!archived && score === null && <p className="frost-note">An overall score requires a decisive verdict on every claim.</p>}
         </section>
-
-        {/* Authoritative Reference Sources */}
-        <section aria-labelledby="sources-heading" style={{ marginTop: 36 }}>
-          <div className="section-title" id="sources-heading">
-            {t('section_sources', lang)}
-            {hasAnySource && <span className="tag tag--neutral">{gemini.sources.length}</span>}
-          </div>
-
-          {!hasGemini ? (
-            <div className="empty-state" style={{ padding: '24px 0' }}>
-              <div className="empty-state__title">{t('no_sources', lang)}</div>
-            </div>
-          ) : !hasAnySource ? (
-            <div className="empty-state" style={{ padding: '24px 0' }}>
-              <div className="empty-state__title">{t('no_sources', lang)}</div>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {gemini.sources.map((source, i) => (
-                <SourceCard key={i} source={source} index={i} />
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* ML Classification (Only shown if models exist and produced valid scores) */}
-        {hasML && (
-          <section aria-labelledby="ml-heading" style={{ marginTop: 36 }}>
-            <div className="section-title" id="ml-heading">
-              ML Dataset Classifications
-            </div>
-            <div>
-              {mlTaskKeys.map(task => {
-                const result = ml[task]
-                if (!result) return null
-                return (
-                  <div key={task} className="ml-card animate-fade-up">
-                    <div className="ml-card__task">{ML_TASK_LABELS[task] || task}</div>
-                    <div className="ml-card__label">{result.label}</div>
-                    {result.all_scores && Object.entries(result.all_scores)
-                      .sort(([,a],[,b]) => b - a)
-                      .map(([label, score]) => (
-                        <div key={label} className="ml-bar-row">
-                          <span className="ml-bar-label">{label}</span>
-                          <div className="ml-bar">
-                            <div
-                              className="ml-bar__fill"
-                              style={{ width: `${Math.round(score * 100)}%` }}
-                            />
-                          </div>
-                          <span className="ml-bar-pct">{Math.round(score * 100)}%</span>
-                        </div>
-                      ))
-                    }
-                    {result.model_version && (
-                      <div style={{ marginTop: 8, fontSize: '0.75rem', color: 'var(--text-disabled)', fontFamily: 'var(--font-mono)' }}>
-                        {result.model_version}
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </section>
-        )}
-
-        {/* Input preview */}
-        <section style={{ marginTop: 40 }}>
-          <div className="section-title">{t('section_preview', lang)}</div>
-          <div style={{
-            padding: '16px 20px',
-            background: 'var(--bg-subtle)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius)',
-            fontFamily: 'var(--font-mono)',
-            fontSize: '0.8rem',
-            color: 'var(--text-secondary)',
-            lineHeight: 1.6,
-            wordBreak: 'break-word',
-            whiteSpace: 'pre-wrap',
-            maxHeight: 180,
-            overflow: 'auto',
-          }}>
-            {inputPreview || '(no preview)'}
-          </div>
-        </section>
+        <VerdictDistribution claims={claims} archived={archived} filter={filter} onFilter={nextFilter => { setFilter(nextFilter); setTab('claims'); }} />
       </div>
+
+      <nav className="report-tabs-row" aria-label="Report sections">
+        {tabs.map(({ key, label }) => (
+          <button
+            key={key}
+            className={`report-tab${tab === key ? ' report-tab--active' : ''}`}
+            aria-current={tab === key ? 'true' : undefined}
+            onClick={() => setTab(key)}
+            type="button"
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      <div className="report-tab-content" key={tab}>
+        {tab === 'transcript' && (
+          <section className="report-panel report-transcript">
+            <h2><FileText size={18} /> Reviewed transcript</h2>
+            {entry.audio && (
+              <p className="report-overview__timestamp">
+                {entry.audio.filename}
+                {Number.isFinite(entry.audio.duration_seconds) && ` · ${formatAudioTime(entry.audio.duration_seconds)}`}
+              </p>
+            )}
+            <p className="report-overview__summary" lang={entry.language}>{entry.transcript}</p>
+          </section>
+        )}
+        {tab === 'claims' && (
+          <section className="claims-list" aria-label="Claim assessments">
+            {filter !== 'all' && (
+              <div className="report-filter">
+                <span role="status">Showing {shownClaims.length} of {claims.length} claims</span>
+                <button className="btn btn--secondary btn--sm" type="button" onClick={() => setFilter('all')}>Show all claims</button>
+              </div>
+            )}
+            {claims.length === 0 && <div className="report-empty">No claims extracted.</div>}
+            {shownClaims.map(({ claim, index }) => <ReportClaim key={index} claim={claim} index={index} />)}
+          </section>
+        )}
+
+        {tab === 'sources' && evidenceReport && <EvidenceExplorer claims={claims} report={evidenceReport} />}
+
+        {tab === 'sources' && archived && (
+          <div className="sources-list">
+            <div className="alert-banner alert-banner--info"><Info size={17} /> Archived links are preserved as suggestions from the original report.</div>
+            {sources.length === 0 && <div className="report-empty">No sources were cited for this investigation.</div>}
+            {sources.map((src, i) => (
+              <div key={i} className="source-card">
+                <div className="source-card-header">
+                  <FileText size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                  <span className="source-title">{src.title || src.url || `Source ${i + 1}`}</span>
+                  {src.url && (
+                    <a href={src.url} target="_blank" rel="noopener noreferrer" className="source-link" aria-label={`Open ${src.title || "cited source"}`}>
+                      <ExternalLink size={13} />
+                    </a>
+                  )}
+                </div>
+                {src.relevance && <p className="source-relevance">{src.relevance}</p>}
+                {src.url && <div className="source-url">{src.url}</div>}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {tab === 'methodology' && (
+          <div className="methodology-section">
+            <div className="card">
+              <div className="card-body methodology-body">
+                <h3>VERITAS Intelligence Pipeline</h3>
+                <p>VERITAS processes submitted content through a multi-stage intelligence pipeline designed to systematically evaluate the credibility of claims.</p>
+                <div className="methodology-steps">
+                  {[
+                    { n: '01', title: 'Content Ingestion', desc: 'Submitted text, extracted articles, image text and reviewed audio transcripts are prepared for analysis.' },
+                    { n: '02', title: 'Claim Extraction', desc: 'Key factual assertions are identified and isolated from the content using large language model analysis.' },
+                    { n: '03', title: 'Evidence Retrieval and Review', desc: 'The configured search provider returns original passages. Groq assesses each passage against its specific claim.' },
+                    { n: '04', title: 'Verdict and Coverage', desc: 'A decisive verdict requires a strong, directly relevant first-hand passage and a completed assessment. Conflicting or limited evidence leaves the claim uncertain.' },
+                    { n: '05', title: 'Report Generation', desc: 'A structured investigation report is generated summarizing findings, verdict distribution and source citations.' },
+                  ].map(({ n, title, desc }) => (
+                    <div key={n} className="methodology-step">
+                      <div className="methodology-step-num">{n}</div>
+                      <div>
+                        <div className="methodology-step-title">{title}</div>
+                        <div className="methodology-step-desc">{desc}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {tab === 'limitations' && (
+          <div className="limitations-section">
+            <div className="card">
+              <div className="card-body">
+                <div className="alert-banner alert-banner--warning" style={{ marginBottom: '1.25rem' }}>
+                  <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                  <span>These limitations are important to understand when interpreting any VERITAS investigation report.</span>
+                </div>
+                {[
+                  { icon: <Info size={16} />, title: 'Search Coverage', desc: 'Results reflect the selected search index and the passages it returned. Check the original source for context and later updates.' },
+                  { icon: <AlertTriangle size={16} />, title: 'Rate Limits', desc: 'API rate limits may affect analysis depth during high-load periods. Some claims may receive shorter explanations under rate-limit conditions.' },
+                  { icon: <FileText size={16} />, title: 'OCR Accuracy', desc: 'Image-based investigations rely on optical character recognition. Handwritten text, stylized fonts, or poor-quality images may produce inaccurate text extraction.' },
+                  { icon: <Bot size={16} />, title: 'AI Detection', desc: 'AI-origin signals are probabilistic. Edited AI text and sophisticated human writing can produce uncertain or incorrect classifications.' },
+                  { icon: <HelpCircle size={16} />, title: 'Not Legal Evidence', desc: 'VERITAS reports are analytical assessments intended to inform research and decision-making. They are not legal evidence and should not be treated as such.' },
+                  { icon: <ExternalLink size={16} />, title: 'URL Extraction', desc: 'JavaScript-rendered pages, paywalled content, and pages with aggressive bot protection may not extract correctly.' },
+                ].map(({ icon, title, desc }, i) => (
+                  <div key={i} className="limitation-item">
+                    <div className="limitation-icon">{icon}</div>
+                    <div>
+                      <div className="limitation-title">{title}</div>
+                      <div className="limitation-desc">{desc}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* AI Detection & ML supplementary */}
+      {(entry.ai_detection || entry.ml) && (
+        <div className="report-supplementary">
+          {entry.ai_detection && (
+            <section className="report-panel report-origin">
+              <div className="report-origin__heading">
+                <h2><Bot size={18} /> Origin signal assessment</h2>
+                <span className={`badge ${entry.ai_detection.verdict === 'likely_ai' ? 'badge--red' : entry.ai_detection.verdict === 'likely_human' ? 'badge--green' : 'badge--slate'}`}>
+                  {entry.ai_detection.verdict?.replace(/_/g, ' ') || 'Unknown'}
+                </span>
+              </div>
+              <div className="card-body">
+                {entry.ai_detection.explanation && <p>{entry.ai_detection.explanation}</p>}
+                {aiProbability !== null && <ReportMeter label="AI likelihood" value={aiProbability} color="var(--report-accent)" />}
+                {aiConfidence !== null && <ReportMeter label="Assessment confidence" value={aiConfidence} color="var(--report-neutral)" />}
+                <div className="alert-banner alert-banner--info" style={{ marginTop: '0.75rem' }}>
+                  <Info size={13} style={{ flexShrink: 0 }} />
+                  <span style={{ fontSize: '0.78rem' }}>This is a probabilistic linguistic assessment, not definitive proof of authorship.</span>
+                </div>
+              </div>
+            </section>
+          )}
+        </div>
+      )}
     </div>
-  )
+  );
 }

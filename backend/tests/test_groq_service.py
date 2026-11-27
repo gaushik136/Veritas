@@ -71,6 +71,7 @@ def _mock_groq_response(payload: dict) -> MagicMock:
 def test_groq_valid_json_parsing(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "gsk_test_key")
     monkeypatch.setenv("GROQ_MODEL", "qwen/qwen3.8-27b")
+    monkeypatch.setenv("EVIDENCE_SEARCH_PROVIDER", "off")
 
     sample_payload = {
         "claims": [
@@ -102,8 +103,11 @@ def test_groq_valid_json_parsing(monkeypatch):
         result = groq_analyze("The Earth orbits the Sun.", output_lang="en")
 
     assert isinstance(result, ClaimAnalysisResult)
-    assert result.credibility_score == pytest.approx(0.98)
-    assert result.claims[0].verdict == "supported"
+    assert not result.credibility_score_available
+    assert result.claims[0].verdict == "unverified"
+    assert result.claims[0].evidence_status == "unavailable"
+    assert result.sources == []
+    assert result.evidence_report.status == "unavailable"
     assert result.model_used == "qwen/qwen3.8-27b"
 
 

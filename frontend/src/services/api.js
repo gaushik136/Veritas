@@ -29,13 +29,25 @@ async function request(path, options = {}) {
 }
 
 /** POST /api/v1/analyze-text — AI fact-checking analysis (Groq) */
-export async function analyzeText(text, outputLang = null) {
+export async function analyzeText(text, outputLang = null, signal) {
   return request('/api/v1/analyze-text', {
     method: 'POST',
+    signal,
     body: JSON.stringify({
       text,
       ...(outputLang ? { output_lang: outputLang } : {}),
     }),
+  });
+}
+
+/** POST /api/v1/transcribe-audio — speech-to-text */
+export async function transcribeAudio(file, format, language, signal) {
+  const params = new URLSearchParams({ format, language });
+  return request(`/api/v1/transcribe-audio?${params}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+    signal,
   });
 }
 

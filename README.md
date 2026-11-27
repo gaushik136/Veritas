@@ -86,6 +86,15 @@ Veritas/
 | POST | `/api/v1/predict` | ML classification |
 | POST | `/api/v1/extract-url` | Fetch article from URL |
 | POST | `/api/v1/extract-image` | OCR image upload |
+| POST | `/api/v1/transcribe-audio` | Transcribe an audio upload in English, Tamil or Hindi |
+
+### Audio Investigation
+
+Open **New Investigation → Audio Investigation** to drop an audio file or record with your microphone. Recording requires browser permission on HTTPS or localhost. WAV, MP3, M4A, OGG and WebM are accepted up to 20 MiB and five minutes.
+
+The backend uses PyAV (installed with `backend/requirements.txt`) to decode and check the clip before sending it to Groq's Whisper Large V3 speech-to-text endpoint. Transcription uses the server's existing `GROQ_API_KEY`. The reviewed transcript goes through the existing claim-analysis endpoint. Browser history stores only the reviewed transcript, report, and audio metadata.
+
+Clients can send raw audio bytes as `application/octet-stream` to `POST /api/v1/transcribe-audio?format=wav&language=en`. A successful response contains `transcript`, `language`, and `duration_seconds`.
 
 ---
 
@@ -95,6 +104,16 @@ Veritas/
 |----------|----------|-------------|
 | `GROQ_API_KEY` | ✅ Yes | Groq API key |
 | `GROQ_MODEL` | No | Default: `qwen/qwen3.8-27b` |
+| `EVIDENCE_SEARCH_PROVIDER` | No | `brave` for broad web coverage or `wikipedia` for encyclopedia extracts. A Brave key selects Brave when this setting is omitted. |
+| `BRAVE_SEARCH_API_KEY` | Brave only | Server-side key with access to the Brave Search LLM Context API. |
+
+### Evidence retrieval
+
+Text, URL, Image and Audio investigations all submit text to the existing analysis endpoint. Groq extracts factual claims in the original language. The configured search provider retrieves passages and attribution for those claims, and Groq assesses each retrieved source separately. Tamil and Hindi searches can also use an English query to broaden coverage.
+
+Set `EVIDENCE_SEARCH_PROVIDER=wikipedia` in `backend/.env` to use Wikimedia without a separate key. Its encyclopedia extracts provide secondary context. Use Brave for broader coverage, including first-hand sources. If retrieval is unconfigured or fails, the report shows the corresponding state and unresolved claims stay uncertain. Search providers receive claim-derived queries, and Groq receives the retrieved passages for assessment.
+
+The analysis response retains its existing fields and adds `evidence_report`, `evidence_status`, and `evidence_items`. A decisive verdict requires a strong, directly relevant first-hand passage in a completed review. Conflicting passages leave the claim uncertain. The overall percentage measures the share of claims supported and is available only when every claim has a decisive verdict. Clients should check `credibility_score_available` and `confidence_available` before displaying the legacy numeric fields. Publication dates are included when the provider supplies them. Retrieved passages are saved in the browser with each report.
 
 ---
 

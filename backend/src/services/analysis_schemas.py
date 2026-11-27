@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from pydantic import BaseModel, Field
+from src.services.evidence_schemas import EvidenceItem, EvidenceReport, EvidenceStatus
 
 
 class Claim(BaseModel):
@@ -14,6 +15,11 @@ class Claim(BaseModel):
     explanation: str = ""
     why_fake: str = ""
     evidence: str = ""
+    language: str | None = None
+    evidence_status: EvidenceStatus | None = None
+    evidence_items: list[EvidenceItem] = Field(default_factory=list)
+    evidence_issue: str | None = None
+    confidence_available: bool | None = None
 
 
 class Source(BaseModel):
@@ -31,6 +37,8 @@ class ClaimAnalysisResult(BaseModel):
     model_used: str = "qwen/qwen3.8-27b"
     tokens_used: int = 0
     analysis_time_ms: int = 0
+    evidence_report: EvidenceReport | None = None
+    credibility_score_available: bool | None = None
 
 
 class AnalysisServiceError(Exception):
