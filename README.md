@@ -2,6 +2,8 @@
 
 > Independent news verification. No assumptions.
 
+For the full architecture, API, configuration, privacy, and deployment guide, see [PROJECT.md](PROJECT.md).
+
 ## Quick Start
 
 ### Backend (FastAPI + Python)
