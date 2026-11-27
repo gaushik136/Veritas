@@ -1,7 +1,6 @@
 """Groq-based news analysis service for VERITAS.
 
-Provides the same interface as gemini_service.analyze_news_text but uses
-the official Groq Python SDK with the configured model (default: qwen/qwen3.8-27b).
+Uses the official Groq Python SDK with the configured model (default: qwen/qwen3.8-27b).
 
 Supports multilingual output: English (en), Tamil (ta), Hindi (hi).
 """
@@ -16,16 +15,14 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from src.services.lang_utils import detect_language, language_instruction
-
-# Re-use the same Pydantic models as gemini_service for schema compatibility
-from src.services.gemini_service import (
+from src.services.analysis_schemas import (
     Claim,
     Source,
-    GeminiAnalysisResult as AnalysisResult,
-    GeminiServiceError as AnalysisServiceError,
-    _load_env_fallback,
-    _sanitize_text,
-    _validate_sources,
+    ClaimAnalysisResult as AnalysisResult,
+    AnalysisServiceError,
+    load_env_fallback as _load_env_fallback,
+    sanitize_text as _sanitize_text,
+    validate_sources as _validate_sources,
 )
 
 
@@ -94,7 +91,7 @@ def analyze_news_text(text: str, output_lang: str = "en") -> AnalysisResult:
         output_lang: ISO 639-1 code for user-facing output language ('en','ta','hi').
 
     Returns:
-        AnalysisResult with the same schema as gemini_service.
+        ClaimAnalysisResult with structured claims, sources, summary, and score.
 
     Raises:
         AnalysisServiceError on authentication, rate-limit, network or parse failure.

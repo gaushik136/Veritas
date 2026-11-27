@@ -14,7 +14,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from main import create_app
 from src.services.lang_utils import detect_language, validate_output_language, language_instruction
-from src.services.gemini_service import GeminiAnalysisResult, GeminiServiceError
+from src.services.analysis_schemas import ClaimAnalysisResult, AnalysisServiceError
 from src.services.groq_service import analyze_news_text as groq_analyze
 from src.services import provider_manager
 
@@ -101,7 +101,7 @@ def test_groq_valid_json_parsing(monkeypatch):
     with patch("groq.Groq", return_value=mock_client):
         result = groq_analyze("The Earth orbits the Sun.", output_lang="en")
 
-    assert isinstance(result, GeminiAnalysisResult)
+    assert isinstance(result, ClaimAnalysisResult)
     assert result.credibility_score == pytest.approx(0.98)
     assert result.claims[0].verdict == "supported"
     assert result.model_used == "qwen/qwen3.8-27b"
@@ -122,7 +122,7 @@ def test_groq_malformed_json(monkeypatch):
     mock_client.chat.completions.create.return_value = resp
 
     with patch("groq.Groq", return_value=mock_client):
-        with pytest.raises(GeminiServiceError) as exc:
+        with pytest.raises(AnalysisServiceError) as exc:
             groq_analyze("Some sample article text.")
     assert exc.value.code == "invalid_response"
 
@@ -139,7 +139,7 @@ def test_groq_auth_error(monkeypatch):
     )
 
     with patch("groq.Groq", return_value=mock_client):
-        with pytest.raises(GeminiServiceError) as exc:
+        with pytest.raises(AnalysisServiceError) as exc:
             groq_analyze("Some news text")
     assert exc.value.code == "api_key_invalid"
 
@@ -156,7 +156,7 @@ def test_groq_rate_limit(monkeypatch):
     )
 
     with patch("groq.Groq", return_value=mock_client):
-        with pytest.raises(GeminiServiceError) as exc:
+        with pytest.raises(AnalysisServiceError) as exc:
             groq_analyze("Some news text")
     assert exc.value.code == "rate_limited"
 
@@ -173,51 +173,43 @@ def test_groq_model_not_found(monkeypatch):
     )
 
     with patch("groq.Groq", return_value=mock_client):
-        with pytest.raises(GeminiServiceError) as exc:
+        with pytest.raises(AnalysisServiceError) as exc:
             groq_analyze("Some news text")
     assert exc.value.code == "model_not_found"
 
 
 # ---------------------------------------------------------------------------
-# Provider Manager Fallback Tests
+# Provider Manager Tests (Groq-only)
 # ---------------------------------------------------------------------------
 
-def test_provider_fallback_gemini(monkeypatch):
+def test_provider_groq_returns_result(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "gsk_test")
-    monkeypatch.setenv("LLM_API_KEY", "gem_test")
-    monkeypatch.delenv("LLM_PROVIDER", raising=False)
 
-    fake_gemini_result = GeminiAnalysisResult(
+    fake_result = ClaimAnalysisResult(
         claims=[],
         sources=[],
-        summary="Gemini fallback summary",
+        summary="Groq summary",
         credibility_score=0.75,
-        language="en",
-        model_used="gemini-2.0-flash",
+        language="ta",
+        model_used="qwen/qwen3.8-27b",
     )
 
-    with patch("src.services.groq_service.analyze_news_text",
-               side_effect=GeminiServiceError("rate_limited", "Rate limited", 429)):
-        with patch("src.services.provider_manager.gemini_analyze", return_value=fake_gemini_result) as mock_gem:
-            result, used = provider_manager.analyze_text("Test article text", output_lang="ta")
+    with patch("src.services.groq_service.analyze_news_text", return_value=fake_result) as mock_groq:
+        result, used = provider_manager.analyze_text("Test article text", output_lang="ta")
 
-    mock_gem.assert_called_once()
-    assert used == "gemini (fallback)"
+    mock_groq.assert_called_once_with("Test article text", output_lang="ta")
+    assert used == "groq"
     assert result.language == "ta"
 
 
-def test_provider_no_fallback_on_auth(monkeypatch):
+def test_provider_surfaces_groq_errors(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "gsk_bad")
-    monkeypatch.setenv("LLM_API_KEY", "gem_test")
-    monkeypatch.delenv("LLM_PROVIDER", raising=False)
 
     with patch("src.services.groq_service.analyze_news_text",
-               side_effect=GeminiServiceError("api_key_invalid", "Invalid key", 401)):
-        with patch("src.services.provider_manager.gemini_analyze") as mock_gem:
-            with pytest.raises(GeminiServiceError) as exc:
-                provider_manager.analyze_text("Test article text")
+               side_effect=AnalysisServiceError("api_key_invalid", "Invalid key", 503)):
+        with pytest.raises(AnalysisServiceError) as exc:
+            provider_manager.analyze_text("Test article text")
 
-    mock_gem.assert_not_called()
     assert exc.value.code == "api_key_invalid"
 
 
@@ -231,9 +223,9 @@ def test_ready_endpoint_has_provider_fields():
     res = client.get("/ready")
     assert res.status_code == 200
     data = res.json()
-    assert "primary_provider" in data
+    assert data["primary_provider"] == "groq"
     assert "groq_configured" in data
-    assert "gemini_configured" in data
+    assert "gemini_configured" not in data
     assert data["supported_languages"] == ["en", "ta", "hi"]
 
 
@@ -241,7 +233,7 @@ def test_analyze_text_endpoint_with_output_lang():
     app = create_app(engine_provider=lambda: MagicMock(loaded_tasks=[]))
     client = TestClient(app)
 
-    fake_result = GeminiAnalysisResult(
+    fake_result = ClaimAnalysisResult(
         claims=[],
         sources=[],
         summary="தமிழ் சுருக்கம்",

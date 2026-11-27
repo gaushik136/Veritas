@@ -39,16 +39,21 @@ Veritas/
 │   ├── main.py                          # FastAPI app (all routes)
 │   ├── start.py                         # Startup script (loads .env)
 │   ├── requirements.txt
-│   ├── .env                             # LLM_API_KEY (never commit)
+│   ├── .env                             # GROQ_API_KEY (never commit)
 │   ├── models/                          # ML model files (not included)
 │   │   └── {task}_model.joblib          # Place trained sklearn models here
 │   │   └── {task}_vectorizer.joblib
 │   └── src/
-│       ├── services/gemini_service.py   # Gemini API integration
+│       ├── services/
+│       │   ├── groq_service.py          # Groq API integration
+│       │   ├── ai_detection_service.py  # Groq AI-origin detection
+│       │   ├── ocr_service.py           # Local Tesseract OCR
+│       │   ├── provider_manager.py      # Groq provider & language routing
+│       │   └── analysis_schemas.py      # Shared Pydantic schemas
 │       ├── inference/engine.py          # ML classifier (sklearn)
 │       └── input_processing/
 │           ├── url_extractor.py         # Safe URL fetching (SSRF-protected)
-│           └── image_ocr.py             # OCR (requires pytesseract)
+│           └── image_ocr.py             # Image validation & OCR wrapper
 └── frontend/
     ├── src/
     │   ├── pages/
@@ -77,7 +82,7 @@ Veritas/
 |--------|------|-------------|
 | GET | `/health` | Liveness check |
 | GET | `/ready` | Model readiness status |
-| POST | `/api/v1/analyze-text` | Gemini analysis |
+| POST | `/api/v1/analyze-text` | Groq claim analysis |
 | POST | `/api/v1/predict` | ML classification |
 | POST | `/api/v1/extract-url` | Fetch article from URL |
 | POST | `/api/v1/extract-image` | OCR image upload |
@@ -88,8 +93,8 @@ Veritas/
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `LLM_API_KEY` | ✅ Yes | Google Gemini API key |
-| `LLM_PROVIDER` | No | Always `gemini` |
+| `GROQ_API_KEY` | ✅ Yes | Groq API key |
+| `GROQ_MODEL` | No | Default: `qwen/qwen3.8-27b` |
 
 ---
 
@@ -97,7 +102,7 @@ Veritas/
 
 - **API key**: Read server-side only from env. Never exposed to frontend.
 - **SSRF protection**: URL fetcher blocks private IPs (127.x, 10.x, 192.168.x, etc.)
-- **Prompt injection**: Input sanitized (control chars stripped) before Gemini
+- **Prompt injection**: Input sanitized (control chars stripped) before LLM analysis
 - **File uploads**: MIME validated, 10MB max, no path traversal
 - **Error responses**: No stack traces, file paths, or internal details exposed
 - **Request limits**: 48KB text, 10MB image max

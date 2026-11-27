@@ -27,8 +27,8 @@ This deploys both the React Frontend and FastAPI Backend onto a single free Rend
 
 | Key | Value | Notes |
 | :--- | :--- | :--- |
-| `LLM_API_KEY` | `AQ.Ab8RN6LwNFj6EM_...` | Your Google Gemini API Key |
-| `LLM_PROVIDER` | `gemini` | Required |
+| `GROQ_API_KEY` | `gsk_...` | Your Groq API Key |
+| `GROQ_MODEL` | `qwen/qwen3.8-27b` | Optional (default: `qwen/qwen3.8-27b`) |
 | `PYTHON_VERSION` | `3.11.9` | Ensures compatible Python environment |
 | `NODE_VERSION` | `20.12.0` | Ensures modern Node.js for Vite build |
 
@@ -49,8 +49,8 @@ Use this if you prefer decoupling the frontend and backend.
    - **Start Command**: `uvicorn main:app --host 0.0.0.0 --port $PORT`
    - **Health Check Path**: `/health`
 3. Environment Variables:
-   - `LLM_API_KEY`: *(Your Gemini API key)*
-   - `LLM_PROVIDER`: `gemini`
+   - `GROQ_API_KEY`: *(Your Groq API key)*
+   - `GROQ_MODEL`: `qwen/qwen3.8-27b`
    - `ALLOW_ALL_ORIGINS`: `true`
    - `PYTHON_VERSION`: `3.11.9`
 4. Copy the resulting URL (e.g., `https://veritas-api.onrender.com`).

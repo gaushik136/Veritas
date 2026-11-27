@@ -1,6 +1,6 @@
 """VERITAS - Verification and Evidence-based Real-time Information Trust Assessment System.
 
-FastAPI backend providing news analysis via Gemini, ML classification, and article extraction.
+FastAPI backend providing news analysis via Groq, ML classification, local OCR, and article extraction.
 """
 from __future__ import annotations
 import os
@@ -21,12 +21,12 @@ from starlette.concurrency import run_in_threadpool
 from src.inference.engine import InferenceEngine, InferenceInputError, get_default_engine, SUPPORTED_TASKS
 from src.input_processing.image_ocr import ImageOCRError, MAX_UPLOAD_BYTES, extract_image
 from src.input_processing.url_extractor import URLExtractionError, extract_article
-from src.services.gemini_service import GeminiServiceError, GeminiAnalysisResult, _load_env_fallback
+from src.services.analysis_schemas import AnalysisServiceError, ClaimAnalysisResult, load_env_fallback
 from src.services.ai_detection_service import detect_ai_content
 from src.services.provider_manager import analyze_text as provider_analyze_text, provider_status
 
 # Ensure environment is loaded on import
-_load_env_fallback()
+load_env_fallback()
 
 DEVELOPMENT_ORIGINS = [
     "http://localhost:3000",
@@ -129,9 +129,6 @@ def create_app(engine_provider=get_default_engine) -> FastAPI:
         return JSONResponse(status_code=200, content={
             "status": "ready",
             "ml_tasks": loaded,
-            # Legacy compatibility
-            "gemini_configured": status["gemini_configured"],
-            # New provider fields
             **status,
         })
 
@@ -153,7 +150,7 @@ def create_app(engine_provider=get_default_engine) -> FastAPI:
             result, used_provider = await run_in_threadpool(
                 provider_analyze_text, payload.text, payload.output_lang
             )
-        except GeminiServiceError as exc:
+        except AnalysisServiceError as exc:
             return _err(exc.code, str(exc), exc.status_code)
         except Exception as exc:
             return _err("analysis_error", f"Text analysis could not be completed: {str(exc)[:100]}", 500)

@@ -22,7 +22,7 @@ ready_data = r.json()
 print(f"  GET /ready -> HTTP {r.status_code}: {ready_data}")
 assert r.status_code == 200
 print(f"  ML Loaded Tasks: {ready_data.get('ml_tasks')} (Honest: empty list when unweighted)")
-print(f"  Gemini Configured: {ready_data.get('gemini_configured')}")
+print(f"  Primary Provider: {ready_data.get('primary_provider')} (Groq configured: {ready_data.get('groq_configured')})")
 
 # 2. Live News Article Verification
 print("\n[STEP 2] Submitting Real News Article Through Backend")

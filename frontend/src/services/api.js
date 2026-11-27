@@ -28,7 +28,7 @@ async function request(path, options = {}) {
   return data;
 }
 
-/** POST /api/v1/analyze-text — AI fact-checking analysis (Groq primary, Gemini fallback) */
+/** POST /api/v1/analyze-text — AI fact-checking analysis (Groq) */
 export async function analyzeText(text, outputLang = null) {
   return request('/api/v1/analyze-text', {
     method: 'POST',

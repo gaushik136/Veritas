@@ -8,7 +8,10 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from src.services.gemini_service import _load_env_fallback, _sanitize_text
+from src.services.analysis_schemas import (
+    load_env_fallback as _load_env_fallback,
+    sanitize_text as _sanitize_text,
+)
 
 DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b"
 

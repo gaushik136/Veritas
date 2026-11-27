@@ -11,9 +11,9 @@ services:
     startCommand: "cd backend && uvicorn main:app --host 0.0.0.0 --port $PORT"
     healthCheckPath: /health
     envVars:
-      - key: LLM_API_KEY
+      - key: GROQ_API_KEY
         sync: false # Set this in Render Dashboard under Environment
-      - key: LLM_PROVIDER
-        value: gemini
+      - key: GROQ_MODEL
+        value: qwen/qwen3.8-27b
       - key: PYTHON_VERSION
         value: 3.11.9

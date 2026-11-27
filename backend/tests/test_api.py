@@ -60,7 +60,7 @@ def test_analyze_text_no_key():
     client = TestClient(app)
     with patch.dict(os.environ, {}, clear=True):
         # Remove API key env vars
-        env = {k: v for k, v in os.environ.items() if k not in ("LLM_API_KEY", "GEMINI_API_KEY")}
+        env = {k: v for k, v in os.environ.items() if k not in ("GROQ_API_KEY",)}
         with patch.dict(os.environ, env, clear=True):
             r = client.post("/api/v1/analyze-text", json={"text": "Test news article."})
             # Should return an error (not fake data)

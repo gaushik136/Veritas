@@ -40,7 +40,7 @@ const TRANSLATIONS = {
   btn_analyze:        { en: 'Analyze an article →', ta: 'ஒரு கட்டுரையை பகுப்பாய் →', hi: 'एक लेख का विश्लेषण करें →' },
 
   drop_title:         { en: 'Drop an image or click to browse', ta: 'ஒரு படத்தை இழுத்து விடுங்கள் அல்லது உலாவ கிளிக் செய்யுங்கள்', hi: 'कोई छवि छोड़ें या ब्राउज़ करने के लिए क्लिक करें' },
-  drop_hint:          { en: 'PNG, JPEG, WebP · Gemini Multimodal Vision', ta: 'PNG, JPEG, WebP · Gemini Multimodal Vision', hi: 'PNG, JPEG, WebP · Gemini Multimodal Vision' },
+  drop_hint:          { en: 'PNG, JPEG, WebP · Local Tesseract OCR (EN / TA / HI)', ta: 'PNG, JPEG, WebP · உள்ளூர் Tesseract OCR (EN / TA / HI)', hi: 'PNG, JPEG, WebP · स्थानीय Tesseract OCR (EN / TA / HI)' },
   sample_image_btn:   { en: 'Load Sample News Headline Image', ta: 'மாதிரி செய்திதலைப்பு படத்தை ஏற்று', hi: 'नमूना समाचार शीर्षक छवि लोड करें' },
   recent_analyses:    { en: 'Recent Analyses', ta: 'சமீபத்திய பகுப்பாய்வுகள்', hi: 'हाल के विश्लेषण' },
 
@@ -48,7 +48,7 @@ const TRANSLATIONS = {
 
   // ---- Pipeline Steps ---------------------------------------------------
   step_extract_url:   { en: 'Fetching Web Article', ta: 'வலை கட்டுரையை பெறுகிறது', hi: 'वेब लेख प्राप्त हो रहा है' },
-  step_extract_ocr:   { en: 'Gemini Vision OCR Extraction', ta: 'Gemini Vision OCR பிரித்தெடுத்தல்', hi: 'Gemini Vision OCR निष्कर्षण' },
+  step_extract_ocr:   { en: 'Local Tesseract OCR Extraction', ta: 'உள்ளூர் Tesseract OCR பிரித்தெடுத்தல்', hi: 'स्थानीय Tesseract OCR निष्कर्षण' },
   step_extract_text:  { en: 'Content Received', ta: 'உள்ளடக்கம் பெறப்பட்டது', hi: 'सामग्री प्राप्त हुई' },
   step_analysis:      { en: 'AI Fact-Checking Analysis', ta: 'AI உண்மை சரிபார்ப்பு பகுப்பாய்வு', hi: 'AI तथ्य-जाँच विश्लेषण' },
   step_ai_detect:     { en: 'AI vs. Human Origin Detection', ta: 'AI vs. மனித தோற்றம் கண்டறிதல்', hi: 'AI बनाम मानव मूल जाँच' },
@@ -127,7 +127,6 @@ const TRANSLATIONS = {
 
   // ---- Provider / Model tag -------------------------------------------
   provider_groq:      { en: 'Groq', ta: 'Groq', hi: 'Groq' },
-  provider_gemini:    { en: 'Gemini', ta: 'Gemini', hi: 'Gemini' },
 }
 
 /**
