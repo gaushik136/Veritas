@@ -1,0 +1,182 @@
+[
+  {
+    "id": "moon-positive",
+    "input": "India moon la land aachu",
+    "detected_language": "tanglish",
+    "expected_normalized_text": "India landed on the Moon.",
+    "negation_expected": false,
+    "needs_clarification": false,
+    "expected_claims": ["India landed on the Moon."]
+  },
+  {
+    "id": "mission-question",
+    "input": "Chandrayaan successful ah land aacha?",
+    "detected_language": "tanglish",
+    "expected_normalized_text": "Did Chandrayaan land successfully?",
+    "negation_expected": null,
+    "needs_clarification": false,
+    "expected_claims": []
+  },
+  {
+    "id": "what-they-said",
+    "input": "Avanga sonnadhu unmaya?",
+    "detected_language": "tanglish",
+    "expected_normalized_text": "Is what they said true?",
+    "negation_expected": null,
+    "needs_clarification": true,
+    "expected_claims": []
+  },
+  {
+    "id": "fake-or-real",
+    "input": "Idhu fake news ah illa real ah?",
+    "detected_language": "tanglish",
+    "expected_normalized_text": "Is this fake news or real news?",
+    "negation_expected": null,
+    "needs_clarification": true,
+    "expected_claims": []
+  },
+  {
+    "id": "truth-or-lie",
+    "input": "Indha news unmai illa poi ah?",
+    "detected_language": "tanglish",
+    "expected_normalized_text": "Is this news true or false?",
+    "negation_expected": null,
+    "needs_clarification": true,
+    "expected_claims": []
+  },
+  {
+    "id": "moon-negative",
+    "input": "India moon la land aagala",
+    "detected_language": "tanglish",
+    "expected_normalized_text": "India did not land on the Moon.",
+    "negation_expected": true,
+    "needs_clarification": false,
+    "expected_claims": ["India did not land on the Moon."]
+  },
+  {
+    "id": "he-did-not-come",
+    "input": "Avan varala",
+    "detected_language": "tanglish",
+    "expected_normalized_text": "He did not come.",
+    "negation_expected": true,
+    "needs_clarification": false,
+    "expected_claims": []
+  },
+  {
+    "id": "he-came",
+    "input": "Avan vandhan",
+    "detected_language": "tanglish",
+    "expected_normalized_text": "He came.",
+    "negation_expected": false,
+    "needs_clarification": false,
+    "expected_claims": []
+  },
+  {
+    "id": "announcement-negative",
+    "input": "Government announcement pannala",
+    "detected_language": "tanglish",
+    "expected_normalized_text": "The government did not make an announcement.",
+    "negation_expected": true,
+    "needs_clarification": false,
+    "expected_claims": []
+  },
+  {
+    "id": "mixed-reported",
+    "input": "Chandrayaan 3 successfully moon la land aachu nu solranga",
+    "detected_language": "tanglish",
+    "expected_normalized_text": "They say Chandrayaan 3 successfully landed on the Moon.",
+    "negation_expected": false,
+    "needs_clarification": false,
+    "expected_claims": []
+  },
+  {
+    "id": "mixed-question",
+    "input": "This news unmaya?",
+    "detected_language": "tanglish",
+    "expected_normalized_text": "Is this news true?",
+    "negation_expected": null,
+    "needs_clarification": true,
+    "expected_claims": []
+  },
+  {
+    "id": "mixed-policy",
+    "input": "India government new policy announce pannirukanga",
+    "detected_language": "tanglish",
+    "expected_normalized_text": "The Indian government has announced a new policy.",
+    "negation_expected": false,
+    "needs_clarification": false,
+    "expected_claims": []
+  },
+  {
+    "id": "spelling-negative",
+    "input": "India moon la land aagalai",
+    "detected_language": "tanglish",
+    "expected_normalized_text": "India did not land on the Moon.",
+    "negation_expected": true,
+    "needs_clarification": false,
+    "expected_claims": ["India did not land on the Moon."]
+  },
+  {
+    "id": "colloquial-inflection",
+    "input": "Naan sapten",
+    "detected_language": "tanglish",
+    "expected_normalized_text": "I ate.",
+    "negation_expected": false,
+    "needs_clarification": false,
+    "expected_claims": []
+  },
+  {
+    "id": "date-and-number",
+    "input": "Chandrayaan-3 23 August 2023 la moon la land aachu",
+    "detected_language": "tanglish",
+    "expected_normalized_text": "Chandrayaan-3 landed on the Moon on 23 August 2023.",
+    "negation_expected": false,
+    "needs_clarification": false,
+    "expected_claims": ["Chandrayaan-3 landed on the Moon on 23 August 2023."]
+  },
+  {
+    "id": "english-name",
+    "input": "Kavin travelled to Chennai last Monday.",
+    "detected_language": "en",
+    "expected_normalized_text": null,
+    "negation_expected": null,
+    "needs_clarification": false,
+    "expected_claims": ["Kavin travelled to Chennai last Monday."]
+  },
+  {
+    "id": "english-name-homograph",
+    "input": "Aachu published a report in Chennai on Monday.",
+    "detected_language": "en",
+    "expected_normalized_text": null,
+    "negation_expected": null,
+    "needs_clarification": false,
+    "expected_claims": ["Aachu published a report in Chennai on Monday."]
+  },
+  {
+    "id": "english",
+    "input": "Chandrayaan-3 landed on the Moon in August 2023.",
+    "detected_language": "en",
+    "expected_normalized_text": null,
+    "negation_expected": null,
+    "needs_clarification": false,
+    "expected_claims": ["Chandrayaan-3 landed on the Moon in August 2023."]
+  },
+  {
+    "id": "tamil",
+    "input": "சந்திரயான்-3 நிலவில் தரையிறங்கியது.",
+    "detected_language": "ta",
+    "expected_normalized_text": null,
+    "negation_expected": null,
+    "needs_clarification": false,
+    "expected_claims": ["சந்திரயான்-3 நிலவில் தரையிறங்கியது."]
+  },
+  {
+    "id": "hindi",
+    "input": "चंद्रयान-3 चंद्रमा पर उतरा।",
+    "detected_language": "hi",
+    "expected_normalized_text": null,
+    "negation_expected": null,
+    "needs_clarification": false,
+    "expected_claims": ["चंद्रयान-3 चंद्रमा पर उतरा।"]
+  }
+]

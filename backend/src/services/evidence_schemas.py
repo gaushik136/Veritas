@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 Relationship = Literal["supports", "contradicts", "neutral", "insufficient"]
-EvidenceStatus = Literal["retrieved", "limited", "conflicting", "no_evidence", "retrieval_failed", "unavailable"]
+EvidenceStatus = Literal["retrieved", "limited", "conflicting", "no_evidence", "no_support", "retrieval_failed", "unavailable"]
 
 
 class EvidenceSource(BaseModel):

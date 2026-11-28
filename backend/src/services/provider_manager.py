@@ -11,7 +11,7 @@ from src.services.analysis_schemas import (
     AnalysisServiceError,
     load_env_fallback,
 )
-from src.services.lang_utils import detect_language, validate_output_language
+from src.services.lang_utils import InputLanguage, detect_language, validate_output_language
 from src.services.evidence_retrieval import provider_configuration
 
 
@@ -20,13 +20,16 @@ def _groq_configured() -> bool:
     return bool(os.environ.get("GROQ_API_KEY", "").strip())
 
 
-def analyze_text(text: str, output_lang: str | None = None) -> tuple[AnalysisResult, str]:
+def analyze_text(
+    text: str, output_lang: str | None = None, *, input_lang: InputLanguage = "auto",
+) -> tuple[AnalysisResult, str]:
     """Analyse news text using Groq.
 
     Args:
         text: Raw text to analyse.
         output_lang: Optional ISO 639-1 output language ('en', 'ta', 'hi').
                      Auto-detected from text if not supplied.
+        input_lang: Optional input language hint, including Tanglish.
 
     Returns:
         Tuple of (ClaimAnalysisResult, 'groq').
@@ -40,7 +43,7 @@ def analyze_text(text: str, output_lang: str | None = None) -> tuple[AnalysisRes
         effective_lang = effective_lang if effective_lang in ("en", "ta", "hi") else "en"
 
     from src.services.groq_service import analyze_news_text as groq_analyze
-    result = groq_analyze(text, output_lang=effective_lang)
+    result = groq_analyze(text, output_lang=effective_lang, input_lang=input_lang)
     return result, "groq"
 
 
@@ -58,5 +61,6 @@ def provider_status() -> dict:
         "groq_configured": groq_ok,
         "groq_model": groq_model,
         "supported_languages": ["en", "ta", "hi"],
+        "supported_input_languages": ["en", "ta", "hi", "tanglish"],
         "evidence_provider": evidence_provider,
     }

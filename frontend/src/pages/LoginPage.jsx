@@ -6,14 +6,10 @@ import {
   User,
   Eye,
   EyeOff,
-  ShieldCheck,
-  SearchCheck,
-  BarChart3,
-  Globe,
   AlertCircle,
 } from 'lucide-react'
 import VeritasLogo from '../components/VeritasLogo.jsx'
-import { Snowfall } from '../components/WorkspaceHero.jsx'
+import { EvidencePhoto } from '../components/WorkspaceHero.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useLanguage } from '../contexts/LanguageContext.jsx'
 import { useToast } from '../contexts/ToastContext.jsx'
@@ -104,34 +100,11 @@ export default function LoginPage() {
 
       <main className="login-container">
         {/* Left Hero Column */}
-        <section className="login-hero arctic-banner">
-          <Snowfall />
+        <section className="login-hero evidence-cover">
+          <EvidencePhoto />
           <div className="login-hero__copy">
-          <h1 className="login-hero__headline">
-            <span>{t('login_h_1', lang)}</span>
-            <span className="login-hero__crimson">{t('login_h_2', lang)}</span>
-            <span>{t('login_h_3', lang)}</span>
-          </h1>
-          <p className="login-hero__desc">{t('login_desc', lang)}</p>
-
-          <div className="login-features">
-            <div className="login-feature">
-              <span className="login-feature__icon"><ShieldCheck size={16} /></span>
-              <span>{t('feat_claim', lang)}</span>
-            </div>
-            <div className="login-feature">
-              <span className="login-feature__icon"><SearchCheck size={16} /></span>
-              <span>{t('feat_source', lang)}</span>
-            </div>
-            <div className="login-feature">
-              <span className="login-feature__icon"><BarChart3 size={16} /></span>
-              <span>{t('feat_evidence', lang)}</span>
-            </div>
-            <div className="login-feature">
-              <span className="login-feature__icon"><Globe size={16} /></span>
-              <span>{t('feat_multilang', lang)}</span>
-            </div>
-          </div>
+            <h1 className="login-hero__headline" lang={lang}>{t('login_hero_title', lang)}</h1>
+            <p className="login-hero__desc">{t('login_desc', lang)}</p>
           </div>
         </section>
 
@@ -175,11 +148,12 @@ export default function LoginPage() {
           <form onSubmit={validateAndSubmit} noValidate>
             {mode === 'register' && (
               <div className="form-group">
-                <label className="form-label">{t('full_name', lang)}</label>
+                <label className="form-label" htmlFor="login-name">{t('full_name', lang)}</label>
                 <div className="input-icon-wrap">
                   <User size={15} className="input-icon-wrap__left" />
                   <input
                     type="text"
+                    id="login-name"
                     className="input-field input-icon-wrap__input"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -191,11 +165,12 @@ export default function LoginPage() {
             )}
 
             <div className="form-group">
-              <label className="form-label">{t('email_label', lang)}</label>
+              <label className="form-label" htmlFor="login-email">{t('email_label', lang)}</label>
               <div className="input-icon-wrap">
                 <Mail size={15} className="input-icon-wrap__left" />
                 <input
                   type="email"
+                  id="login-email"
                   className="input-field input-icon-wrap__input"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -206,11 +181,12 @@ export default function LoginPage() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">{t('password_label', lang)}</label>
+              <label className="form-label" htmlFor="login-password">{t('password_label', lang)}</label>
               <div className="input-icon-wrap">
                 <Lock size={15} className="input-icon-wrap__left" />
                 <input
                   type={showPw ? 'text' : 'password'}
+                  id="login-password"
                   className="input-field input-icon-wrap__input"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -230,11 +206,12 @@ export default function LoginPage() {
 
             {mode === 'register' && (
               <div className="form-group">
-                <label className="form-label">{t('confirm_password', lang)}</label>
+                <label className="form-label" htmlFor="login-confirm-password">{t('confirm_password', lang)}</label>
                 <div className="input-icon-wrap">
                   <Lock size={15} className="input-icon-wrap__left" />
                   <input
                     type={showPw ? 'text' : 'password'}
+                    id="login-confirm-password"
                     className="input-field input-icon-wrap__input"
                     value={confirmPw}
                     onChange={(e) => setConfirmPw(e.target.value)}

@@ -1,37 +1,63 @@
-import { Check, ScanLine } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { ScanLine } from 'lucide-react';
 
-export function FrostGraphic({ icon: Icon = ScanLine }) {
+export function EvidencePhoto({ priority } = {}) {
+  const mediaRef = useRef(null);
+
+  useEffect(() => {
+    const media = mediaRef.current;
+    const motion = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+    let frame;
+
+    function reset() {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      frame = undefined;
+      media.style.removeProperty('--photo-x');
+      media.style.removeProperty('--photo-y');
+    }
+
+    function move(event) {
+      if (!motion.matches || event.pointerType === 'touch') return;
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      const { clientX, clientY } = event;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        const { left, top, width, height } = media.getBoundingClientRect();
+        if (!width || !height) return;
+        const x = (clientX - left) / width - 0.5;
+        const y = (clientY - top) / height - 0.5;
+        media.style.setProperty('--photo-x', `${-x * Math.min(width * 0.075, 54)}px`);
+        media.style.setProperty('--photo-y', `${-y * Math.min(height * 0.075, 34)}px`);
+      });
+    }
+
+    media.addEventListener('pointermove', move, { passive: true });
+    media.addEventListener('pointerleave', reset);
+    motion.addEventListener('change', reset);
+    return () => {
+      media.removeEventListener('pointermove', move);
+      media.removeEventListener('pointerleave', reset);
+      motion.removeEventListener('change', reset);
+      reset();
+    };
+  }, []);
+
   return (
-    <div className="frost-graphic" aria-hidden="true">
-      <div className="frost-graphic__grid" />
-      <div className="frost-graphic__orbit frost-graphic__orbit--outer" />
-      <div className="frost-graphic__orbit frost-graphic__orbit--inner" />
-      <div className="frost-graphic__mark"><Icon size={29} strokeWidth={1.55} /></div>
-      <span className="frost-graphic__satellite frost-graphic__satellite--upper"><Check size={13} /></span>
-      <span className="frost-graphic__satellite frost-graphic__satellite--lower" />
+    <div className="evidence-cover__media" ref={mediaRef}>
+      <img className="evidence-cover__image" src="/evidence-desk-ice.webp" alt=""
+        width="1536" height="1024" decoding="async" fetchPriority={priority} />
     </div>
   );
 }
 
-export function Snowfall() {
+export default function WorkspaceHero({ title, subtitle, icon: Icon = ScanLine, children }) {
   return (
-    <div className="frost-snow" aria-hidden="true">
-      {[9, 29, 48, 68, 83, 96].map((left, index) => (
-        <i key={left} style={{ '--snow-left': `${left}%`, '--snow-delay': `${index * -2.15}s`, '--snow-size': `${2 + index % 3}px` }} />
-      ))}
-    </div>
-  );
-}
-
-export default function WorkspaceHero({ title, subtitle, icon, eyebrow = 'Investigation workspace' }) {
-  return (
-    <header className="workspace-hero">
+    <header className={`workspace-hero${children ? ' workspace-hero--with-visual' : ''}`}>
       <div className="workspace-hero__copy">
-        <span className="frost-kicker">{eyebrow}</span>
         <h1>{title}</h1>
         {subtitle && <p>{subtitle}</p>}
       </div>
-      <FrostGraphic icon={icon} />
+      {children || <div className="workspace-hero__symbol" aria-hidden="true"><Icon size={31} strokeWidth={1.4} /></div>}
     </header>
   );
 }

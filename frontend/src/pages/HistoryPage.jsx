@@ -76,7 +76,7 @@ export default function HistoryPage() {
   return (
     <AppShell>
       <div className="frost-workspace frost-history">
-      <WorkspaceHero title={t('history_title', lang)} subtitle={t('history_sub', lang)} icon={History} eyebrow="Workspace records" />
+      <WorkspaceHero title={t('history_title', lang)} subtitle={t('history_sub', lang)} icon={History} />
       <div className="card" style={{ marginBottom: 18 }}>
         <div className="history-filters" style={{ marginBottom: 0 }}>
           <div className="input-icon-wrap" style={{ flex: '1 1 240px' }}>

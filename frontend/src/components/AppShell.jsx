@@ -88,7 +88,7 @@ export default function AppShell({ title, subtitle, children }) {
       <aside className={`sidebar ${mobileOpen ? 'sidebar--open' : ''}`} aria-label="Main navigation">
         <div className="sidebar__header">
           <NavLink to="/overview" className="sidebar__logo-link" onClick={() => setMobileOpen(false)}>
-            <VeritasLogo size={32} subtitle={t('brand_subtitle', lang)} />
+            <VeritasLogo size={32} />
           </NavLink>
           <button
             type="button"

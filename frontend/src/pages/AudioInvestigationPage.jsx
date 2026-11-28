@@ -3,6 +3,7 @@ import { AlertTriangle, AudioLines, FileAudio, FileText, Mic, ScanLine, Square, 
 import { useNavigate } from 'react-router-dom';
 import AppShell from '../components/AppShell.jsx';
 import LanguageCards from '../components/LanguageCards.jsx';
+import WorkspaceHero from '../components/WorkspaceHero.jsx';
 import { useAudioRecorder } from '../contexts/useAudioRecorder.js';
 import { useLanguage } from '../contexts/LanguageContext.jsx';
 import { useToast } from '../contexts/ToastContext.jsx';
@@ -28,12 +29,12 @@ function AudioWaveform({ analyser, working }) {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
     const input = new Float32Array(analyser.fftSize);
     const { width, height } = element;
+    painter.fillStyle = getComputedStyle(element).color;
     let animation;
 
     function draw() {
       analyser.getFloatTimeDomainData(input);
       painter.clearRect(0, 0, width, height);
-      painter.fillStyle = '#38A9D4';
       const stride = Math.floor(input.length / WAVE_BARS.length);
       const spacing = width / WAVE_BARS.length;
       for (let i = 0; i < WAVE_BARS.length; i++) {
@@ -66,7 +67,6 @@ function AudioWaveform({ analyser, working }) {
         ))}
       </div>
       {analyser && <canvas ref={canvas} width={620} height={150} />}
-      <div className="audio-wave__scan" />
     </div>
   );
 }
@@ -212,15 +212,10 @@ export default function AudioInvestigationPage() {
 
   return (
     <AppShell>
-      <div className="audio-workspace">
-        <header className="audio-hero">
-          <div className="audio-hero__copy">
-            <span><AudioLines size={17} /> {t('nav_new_investigation', lang)}</span>
-            <h1>{t('nav_audio', lang)}</h1>
-            <p>Transcribe a recording, review what was said, and investigate its claims.</p>
-          </div>
+      <div className="audio-workspace" lang={lang}>
+        <WorkspaceHero title={t('nav_audio', lang)} subtitle="Transcribe a recording, review what was said, and investigate its claims.">
           <AudioWaveform analyser={analyser} working={recording || operation === 'transcription'} />
-        </header>
+        </WorkspaceHero>
 
         <div className="audio-workspace__grid">
           <section className="audio-panel" aria-labelledby="audio-source-heading">

@@ -1,48 +1,50 @@
-/* VERITAS Arctic palette */
+/* VERITAS color and typography tokens */
 :root {
-  --snow: #F7FCFF;
-  --ice: #75DFFF;
-  --frozen: #DDF5FF;
-  --ice-navy: #102B40;
-  --ice-border: #D9EDF6;
-  --verification: #20A875;
+  --snow: #EFF7FF;
+  --ice: #70C9F5;
+  --frozen: #DDEFFF;
+  --ice-navy: #142B45;
+  --ice-border: #D5E6F5;
+  --verification: #29745E;
   --bg-app: var(--snow);
   --bg-sidebar: #FFFFFF;
   --bg-surface: #FFFFFF;
-  --bg-elevated: #EDF8FE;
-  --bg-input: #F8FCFF;
-  --bg-hover: #E9F6FC;
+  --bg-elevated: #E8F3FD;
+  --bg-input: #F5FAFF;
+  --bg-hover: #E5F2FF;
   --border-subtle: var(--ice-border);
-  --border-strong: #BCDDEA;
+  --border-strong: #BED8EE;
   --border-default: var(--border-strong);
   --text-primary: var(--ice-navy);
-  --text-secondary: #3C5C6F;
-  --text-muted: #536F80;
-  --accent: #116A91;
-  --accent-hover: #58CFF5;
+  --text-secondary: #3A5670;
+  --text-muted: #526D85;
+  --accent: #155B95;
+  --accent-hover: #104A7A;
   --accent-soft: var(--frozen);
-  --accent-border: #78D0EA;
-  --accent-wash: #E8F8FF;
-  --button-bg: var(--ice);
-  --button-ink: var(--ice-navy);
+  --accent-border: #92C6EB;
+  --accent-wash: #EAF6FF;
+  --button-bg: #155B95;
+  --button-ink: #FFFFFF;
   --green: #14714F;
   --green-soft: #DDF6EC;
   --amber: #805713;
   --amber-soft: #FFF4DA;
   --blue: var(--accent);
   --blue-soft: var(--accent-soft);
-  --slate: #4C687C;
-  --slate-soft: #EAF5FB;
+  --slate: #4B6681;
+  --slate-soft: #EBF3FB;
   --danger: #AB3B50;
   --danger-soft: #FDEEF1;
   --danger-border: #F1BFC9;
-  --shadow-sm: 0 5px 16px rgba(28, 81, 111, 0.045);
-  --shadow-md: 0 17px 45px rgba(26, 77, 104, 0.10);
-  --shadow-accent: 0 7px 16px rgba(39, 163, 199, 0.19);
-  --chart-grid: #E3F0F6;
-  --chart-tick: #4F6D82;
-  --chart-neutral: #5A9BB8;
+  --shadow-sm: 0 3px 10px rgba(26, 70, 107, 0.055);
+  --shadow-md: 0 14px 34px rgba(26, 70, 107, 0.115);
+  --shadow-accent: 0 4px 12px rgba(21, 91, 149, 0.15);
+  --chart-grid: #D9EAF8;
+  --chart-tick: #526D85;
+  --chart-neutral: #647E98;
+  --chart-glacier: #4896CC;
   --font-display: 'Manrope', 'Inter', system-ui, sans-serif;
+  --font-editorial: Georgia, 'Times New Roman', serif;
   --font-mono: 'JetBrains Mono', monospace;
 
   --color-crimson: var(--accent);
@@ -67,36 +69,41 @@
 }
 
 [data-theme="dark"] {
-  --bg-app: #0B1F30;
-  --bg-sidebar: #102638;
-  --bg-surface: #132C40;
-  --bg-elevated: #18364B;
-  --bg-input: #10273A;
-  --bg-hover: #1B3B51;
-  --border-subtle: #25475C;
-  --border-strong: #356079;
-  --text-primary: #F0FAFF;
-  --text-secondary: #BDDBEA;
-  --text-muted: #AAC3D4;
-  --accent: #92E5FF;
-  --accent-soft: #194258;
-  --accent-border: #429DC1;
-  --accent-wash: #13384C;
+  --bg-app: #0A1829;
+  --bg-sidebar: #101F32;
+  --bg-surface: #13273E;
+  --bg-elevated: #1B3450;
+  --bg-input: #102238;
+  --bg-hover: #203C5A;
+  --border-subtle: #294563;
+  --border-strong: #406385;
+  --text-primary: #F1F8FF;
+  --text-secondary: #C2D7EC;
+  --text-muted: #A3BFD9;
+  --accent: #9DD9FF;
+  --accent-hover: #BFE8FF;
+  --accent-soft: #22486A;
+  --accent-border: #4D83B2;
+  --accent-wash: #17334F;
+  --button-bg: #9DD9FF;
+  --button-ink: #102D46;
+  --verification: #76CFB2;
   --green: #76DFB5;
   --green-soft: #1A493F;
   --amber: #F0C983;
   --amber-soft: #4B3A27;
-  --slate: #AFD9EC;
-  --slate-soft: #28465A;
+  --slate: #BBCEE2;
+  --slate-soft: #263C52;
   --danger: #FF9BAB;
   --danger-soft: #522F40;
   --danger-border: #86556A;
   --shadow-sm: 0 5px 20px rgba(0, 12, 23, 0.14);
   --shadow-md: 0 16px 44px rgba(0, 12, 23, 0.28);
-  --shadow-accent: 0 7px 19px rgba(38, 175, 218, 0.22);
-  --chart-grid: #28465A;
-  --chart-tick: #AAC6DA;
-  --chart-neutral: #80C8E3;
+  --shadow-accent: 0 2px 7px rgba(0, 12, 23, 0.24);
+  --chart-grid: #294563;
+  --chart-tick: #B4CBE1;
+  --chart-neutral: #9AB3CC;
+  --chart-glacier: #6BADE1;
 }
 
 *, *::before, *::after {
@@ -109,7 +116,7 @@ html, body {
   background: var(--bg-app);
   color: var(--text-primary);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 14px;
+  font-size: 100%;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
@@ -540,7 +547,6 @@ a {
   max-width: 1400px;
   width: 100%;
   margin: 0 auto;
-  animation: fadeInUp 220ms ease;
 }
 
 @keyframes fadeInUp {

@@ -17,8 +17,8 @@ export default function VeritasLogo({ size = 28, showText = true, subtitle = nul
         <path d="M2 3H8.5L18 24.5L14.8 30L2 3Z" fill="currentColor" fillOpacity="0.92" />
         {/* Left inner secondary facet */}
         <path d="M10.2 3H14.5L18 11.2L15.8 16.2L10.2 3Z" fill="currentColor" fillOpacity="0.45" />
-        <path d="M27.5 3H34L18 30L14.8 24.5L27.5 3Z" fill="#1687B1" />
-        <path d="M21.5 3H25.8L18 16.5L15.8 11.8L21.5 3Z" fill="#75DFFF" />
+        <path d="M27.5 3H34L18 30L14.8 24.5L27.5 3Z" fill="var(--accent)" />
+        <path d="M21.5 3H25.8L18 16.5L15.8 11.8L21.5 3Z" fill="var(--ice)" />
       </svg>
       {showText && (
         <div className="veritas-brand__text">

@@ -96,6 +96,30 @@ def test_language_queries_and_wikipedia_source_provenance(monkeypatch):
     assert all(row.source_role == "secondary" and row.source.publication_date is None for row in rows)
 
 
+@pytest.mark.parametrize(("year", "relation", "directness", "verdict", "status"), [
+    (2023, "supports", "strong", "supported", "retrieved"),
+    (2022, "contradicts", "strong", "refuted", "retrieved"),
+    (2023, "supports", "limited", "unverified", "limited"),
+])
+def test_wikipedia_verdict_uses_directness_without_changing_provenance(
+    monkeypatch, year, relation, directness, verdict, status,
+):
+    monkeypatch.setenv("EVIDENCE_SEARCH_PROVIDER", "wikipedia")
+    url = "https://en.wikipedia.org/wiki/Chandrayaan-3"
+    monkeypatch.setattr("src.services.evidence_retrieval._get_payload", lambda *_: {"query": {"pages": [
+        {"fullurl": url, "title": "Chandrayaan-3", "extract": PASSAGE},
+    ]}})
+    claim = ExtractedClaim(CLAIM.replace("2023", str(year)), "en", "Chandrayaan-3")
+    claims, sources, report, _, _ = verify_claims([claim], "en", lambda _: ({
+        "items": [assessment(relationship=relation, directness=directness)],
+    }, 120))
+
+    assert (claims[0].verdict, claims[0].evidence_status) == (verdict, status)
+    assert claims[0].evidence_items[0].source_role == "secondary"
+    assert [source.url for source in sources] == [url]
+    assert report.status == "complete"
+
+
 @pytest.mark.parametrize(("relation", "verdict"), [("supports", "supported"), ("contradicts", "refuted")])
 def test_decisive_primary_verdict_uses_only_retrieved_passage(monkeypatch, enabled, relation, verdict):
     monkeypatch.setattr("src.services.evidence_analysis.retrieve", lambda *_: ([document()], []))
@@ -132,6 +156,7 @@ def test_topic_similarity_and_missing_assessment_do_not_verify(monkeypatch, enab
         [EXTRACTED], "en", lambda _: ({"items": [assessment(relationship="neutral")]}, 100)
     )
     assert [item.relationship for item in claims[0].evidence_items] == ["neutral", "insufficient"]
+    assert claims[0].verdict == "unverified"
     assert claims[0].evidence_status == "limited"
     assert report.issues == ["assessment_incomplete"]
 
@@ -147,7 +172,32 @@ def test_rate_limit_is_distinct_from_empty_results(monkeypatch, enabled):
         lambda _: pytest.fail("assessment should not run with no retrieved passages"),
     )
     assert [claim.evidence_status for claim in claims] == ["no_evidence", "retrieval_failed"]
+    assert [claim.verdict for claim in claims] == ["fake", "unverified"]
     assert report.status == "partial" and report.issues == ["search_rate_limited"]
+
+
+@pytest.mark.parametrize("relationship", ["neutral", "insufficient", "contradicts"])
+def test_completed_review_without_support_or_direct_refutation_marks_fake(monkeypatch, enabled, relationship):
+    monkeypatch.setattr("src.services.evidence_analysis.retrieve", lambda *_: ([document()], []))
+    claims, _, report, summary, _ = verify_claims([EXTRACTED], "en", lambda _: ({
+        "items": [assessment(relationship=relationship, directness="limited")],
+    }, 120))
+
+    claim = claims[0]
+    assert (claim.verdict, claim.evidence_status) == ("fake", "no_support")
+    assert "no evidence supporting" in claim.explanation
+    assert claim.why_fake == claim.explanation and not claim.evidence
+    assert claim.evidence_items[0].relationship == relationship
+    assert "1 marked fake" in summary
+    assert report.status == "complete"
+
+
+def test_empty_partial_search_stays_unverified(monkeypatch, enabled):
+    monkeypatch.setattr("src.services.evidence_analysis.retrieve", lambda *_: ([], ["search_failed"]))
+    claims, _, report, _, _ = verify_claims([EXTRACTED], "en", lambda _: pytest.fail("no passages to assess"))
+
+    assert claims[0].verdict == "unverified"
+    assert report.status == "partial"
 
 
 def test_assessment_failure_preserves_attributed_sources(monkeypatch, enabled):
@@ -155,6 +205,7 @@ def test_assessment_failure_preserves_attributed_sources(monkeypatch, enabled):
     def failed(_):
         raise AnalysisServiceError("rate_limited", "Groq quota", 429)
     claims, sources, report, _, _ = verify_claims([EXTRACTED], "en", failed)
+    assert claims[0].verdict == "unverified"
     assert claims[0].evidence_items[0].relationship == "insufficient"
     assert claims[0].evidence_issue == "assessment_rate_limited"
     assert sources[0].url == ORIGINAL

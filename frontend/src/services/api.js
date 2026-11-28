@@ -22,6 +22,7 @@ async function request(path, options = {}) {
       code: err.code || 'api_error',
       message: err.message || `Server error ${res.status}`,
       status: res.status,
+      ...(data?.tanglish ? { tanglish: data.tanglish } : {}),
     };
   }
 
@@ -29,13 +30,14 @@ async function request(path, options = {}) {
 }
 
 /** POST /api/v1/analyze-text — AI fact-checking analysis (Groq) */
-export async function analyzeText(text, outputLang = null, signal) {
+export async function analyzeText(text, outputLang = null, signal, inputLang = 'auto') {
   return request('/api/v1/analyze-text', {
     method: 'POST',
     signal,
     body: JSON.stringify({
       text,
       ...(outputLang ? { output_lang: outputLang } : {}),
+      ...(inputLang !== 'auto' ? { input_lang: inputLang } : {}),
     }),
   });
 }

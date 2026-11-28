@@ -1,5 +1,6 @@
 import { AudioLines, FileText, Image, Link2, ScanSearch } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useScrollReveal } from '../contexts/useScrollReveal.js';
 import { t } from '../services/i18n.js';
 
 const TOOLS = [
@@ -10,8 +11,10 @@ const TOOLS = [
 ];
 
 export default function InvestigationTools({ lang }) {
+  const gridRef = useScrollReveal();
+
   return (
-    <div className="frost-tools">
+    <div className="frost-tools" ref={gridRef}>
       {TOOLS.map(({ path, key, icon: Icon, detail }) => (
         <Link className="frost-tool" key={path} to={path}>
           <span className="frost-icon"><Icon size={22} strokeWidth={1.75} /></span>

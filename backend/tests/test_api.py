@@ -1,8 +1,10 @@
 """End-to-end API tests using TestClient."""
+from io import BytesIO
 import json
 import pytest
 from fastapi.testclient import TestClient
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
+from PIL import Image
 
 import sys
 import os
@@ -10,6 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from main import create_app
 from src.inference.engine import InferenceEngine, PredictionResult
+from src.services.ocr_service import OCRServiceResult
 
 
 def make_mock_engine(loaded_tasks=None):
@@ -55,17 +58,13 @@ def test_predict_unsupported_task():
     assert r.json()["error"]["code"] == "unsupported_task"
 
 
-def test_analyze_text_no_key():
+def test_analyze_text_no_key(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "")
     app = create_app()
     client = TestClient(app)
-    with patch.dict(os.environ, {}, clear=True):
-        # Remove API key env vars
-        env = {k: v for k, v in os.environ.items() if k not in ("GROQ_API_KEY",)}
-        with patch.dict(os.environ, env, clear=True):
-            r = client.post("/api/v1/analyze-text", json={"text": "Test news article."})
-            # Should return an error (not fake data)
-            assert r.status_code >= 400
-            assert "error" in r.json()
+    r = client.post("/api/v1/analyze-text", json={"text": "Test news article."})
+    assert r.status_code == 503
+    assert r.json()["error"]["code"] == "api_key_missing"
 
 
 def test_analyze_text_too_long():
@@ -99,6 +98,60 @@ def test_extract_url_localhost_blocked():
     assert r.status_code in (403, 422)
 
 
+def test_extract_url_returns_article_text_and_native_language(monkeypatch):
+    url = "https://news.example.com/space"
+    paragraph = "சந்திரயான்-3 நிலவில் தரையிறங்கியது. விண்கலம் நிலவின் தெற்குப் பகுதியில் ஆய்வுகளை மேற்கொண்டது."
+    html = f"<html><title>Mission update</title><article><p>{paragraph}</p><p>{paragraph}</p></article></html>"
+    upstream = MagicMock(status_code=200, encoding="utf-8", headers={"content-type": "text/html"})
+    upstream.iter_content.return_value = [html.encode("utf-8")]
+    session = MagicMock()
+    session.get.return_value = upstream
+    monkeypatch.setattr("src.input_processing.url_extractor._is_private_ip", lambda hostname: hostname != "news.example.com")
+    monkeypatch.setattr("requests.Session", lambda: session)
+
+    response = TestClient(create_app()).post("/api/v1/extract-url", json={"url": url})
+
+    assert response.status_code == 200
+    assert response.json()["extraction_status"] == "success"
+    assert response.json()["extracted_text"] == f"{paragraph}\n\n{paragraph}"
+    assert response.json()["detected_language"] == "ta"
+    assert session.get.call_args.args[0] == url
+
+
+def test_extract_image_preserves_local_ocr_result(monkeypatch):
+    sample = BytesIO()
+    Image.new("RGB", (80, 80), "white").save(sample, format="PNG")
+    text = "The space agency published a new mission update."
+    ocr = MagicMock(return_value=OCRServiceResult(text=text, language="en", confidence=0.9))
+    monkeypatch.setattr("src.input_processing.image_ocr.extract_text_from_image", ocr)
+
+    response = TestClient(create_app()).post("/api/v1/extract-image", files={"file": ("news.png", sample.getvalue(), "image/png")})
+
+    assert response.status_code == 200
+    assert response.json()["extraction_status"] == "success"
+    assert response.json()["extracted_text"] == text
+    assert response.json()["ocr_engine"] == "tesseract"
+    ocr.assert_called_once_with(sample.getvalue(), lang_hint=None)
+
+
+def test_ai_detection_keeps_its_existing_groq_path(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "fixture-key")
+    monkeypatch.setenv("GROQ_MODEL", "qwen/qwen3.8-27b")
+    sdk = MagicMock()
+    sdk.chat.completions.create.return_value.choices[0].message.content = json.dumps({
+        "verdict": "likely_human", "ai_probability": 0.2, "confidence": 0.8, "explanation": "Fixture analysis.",
+    })
+    monkeypatch.setattr("groq.Groq", MagicMock(return_value=sdk))
+    text = "The space agency published an update after it reviewed the data collected by the spacecraft last week."
+
+    response = TestClient(create_app()).post("/api/v1/detect-ai", json={"text": text})
+
+    assert response.status_code == 200
+    assert response.json()["verdict"] == "likely_human"
+    assert response.json()["model_used"] == "qwen/qwen3.8-27b"
+    sdk.chat.completions.create.assert_called_once()
+
+
 def test_predict_text_too_long():
     engine = make_mock_engine(["fever_claim"])
     app = create_app(lambda: engine)
@@ -107,8 +160,9 @@ def test_predict_text_too_long():
     assert r.status_code == 413
 
 
-def test_no_stack_trace_in_error():
+def test_no_stack_trace_in_error(monkeypatch):
     """Errors must not expose implementation details."""
+    monkeypatch.setenv("GROQ_API_KEY", "")
     app = create_app()
     client = TestClient(app)
     r = client.post("/api/v1/analyze-text", json={"text": "test"})

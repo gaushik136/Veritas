@@ -40,7 +40,7 @@ export default function SettingsPage() {
   return (
     <AppShell>
       <div className="frost-workspace frost-settings">
-        <WorkspaceHero title="Settings" subtitle="Manage your display, profile and workspace preferences." icon={Settings} eyebrow="Workspace preferences" />
+        <WorkspaceHero title="Settings" subtitle="Manage your display, profile and workspace preferences." icon={Settings} />
         <div className="settings-grid">
 
         {/* Appearance */}

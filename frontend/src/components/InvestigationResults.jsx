@@ -7,6 +7,7 @@ import { RELATIONSHIPS, countBy } from '../services/reportData.js';
 const VERDICTS = {
   supported: { label: 'Supported', color: 'var(--report-supported)', icon: CircleCheck },
   refuted: { label: 'Refuted', color: 'var(--report-refuted)', icon: CircleX },
+  fake: { label: 'Fake', color: 'var(--report-amber)', icon: TriangleAlert },
   unverified: { label: 'Unverified', color: 'var(--report-neutral)', icon: CircleHelp },
   insufficient_evidence: { label: 'Insufficient evidence', color: 'var(--report-neutral)', icon: CircleHelp },
   misleading: { label: 'Misleading', color: 'var(--report-amber)', icon: TriangleAlert },
@@ -100,8 +101,13 @@ export function ReportMeter({ label, value, color }) {
   );
 }
 
+export function ClaimVerdict({ verdict }) {
+  const { label, color, icon: Icon } = VERDICTS[verdict];
+  return <span className="report-claim__verdict" style={{ '--claim-color': color }}><Icon size={15} aria-hidden="true" /> {label}</span>;
+}
+
 export function ReportClaim({ claim, index }) {
-  const { label, color, icon: VerdictIcon } = VERDICTS[claim.verdict];
+  const { color } = VERDICTS[claim.verdict];
   const groups = Object.entries(RELATIONSHIPS)
     .map(([key, meta]) => ({ ...meta, items: claim.evidenceItems.filter(item => item.relationship === key) }))
     .filter(group => group.items.length > 0);
@@ -113,7 +119,7 @@ export function ReportClaim({ claim, index }) {
           <span className="report-claim__index">Claim {index + 1}</span>
           <strong lang={claim.language || undefined}>{claim.text || 'Claim text unavailable'}</strong>
         </span>
-        <span className="report-claim__verdict"><VerdictIcon size={15} /> {label}</span>
+        <ClaimVerdict verdict={claim.verdict} />
         <ChevronDown size={18} className="evidence-claim__toggle" aria-hidden="true" />
       </summary>
       <div className="evidence-claim__body">

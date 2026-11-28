@@ -25,6 +25,8 @@ from src.services.analysis_schemas import AnalysisServiceError, ClaimAnalysisRes
 from src.services.ai_detection_service import detect_ai_content
 from src.services.audio_transcription import AudioTranscript, MAX_AUDIO_BYTES, transcribe_audio
 from src.services.provider_manager import analyze_text as provider_analyze_text, provider_status
+from src.services.lang_utils import InputLanguage
+from src.services.tanglish_normalizer import TanglishInterpretationError
 
 # Ensure environment is loaded on import
 load_env_fallback()
@@ -41,10 +43,14 @@ MAX_MULTIPART_BYTES = MAX_UPLOAD_BYTES + 64 * 1024
 MAX_TEXT_REQUEST_BYTES = 48 * 1024
 
 
-class AnalyzeTextRequest(BaseModel):
-    model_config = ConfigDict(extra="ignore")   # allow optional output_lang
+class TextRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     text: str = Field(min_length=1, max_length=10_000)
+
+
+class AnalyzeTextRequest(TextRequest):
     output_lang: str | None = Field(default=None, max_length=10)
+    input_lang: InputLanguage = "auto"
 
 
 class PredictRequest(BaseModel):
@@ -75,8 +81,8 @@ async def _read_limited(request: Request, limit: int) -> bytes:
     return bytes(body)
 
 
-def _err(code: str, msg: str, status: int) -> JSONResponse:
-    return JSONResponse(status_code=status, content={"error": {"code": code, "message": msg}})
+def _err(code: str, msg: str, status: int, **details: Any) -> JSONResponse:
+    return JSONResponse(status_code=status, content={"error": {"code": code, "message": msg}, **details})
 
 
 def create_app(engine_provider=get_default_engine) -> FastAPI:
@@ -144,18 +150,23 @@ def create_app(engine_provider=get_default_engine) -> FastAPI:
         try:
             payload = AnalyzeTextRequest.model_validate_json(raw)
         except ValidationError as exc:
+            if any(error["loc"] == ("input_lang",) for error in exc.errors()):
+                return _err("invalid_input_language", "Choose auto, en, ta, hi, or tanglish as the input language.", 422)
             too_long = any(e.get("type") == "string_too_long" for e in exc.errors())
             return _err("text_too_long" if too_long else "invalid_text",
                         "Text must be non-empty and ≤10,000 characters.", 413 if too_long else 422)
         try:
             result, used_provider = await run_in_threadpool(
-                provider_analyze_text, payload.text, payload.output_lang
+                provider_analyze_text, payload.text, payload.output_lang, input_lang=payload.input_lang,
             )
+        except TanglishInterpretationError as exc:
+            details = {"tanglish": exc.interpretation.model_dump(mode="json")} if exc.interpretation else {}
+            return _err(exc.code, str(exc), exc.status_code, original_text=exc.original_text, **details)
         except AnalysisServiceError as exc:
             return _err(exc.code, str(exc), exc.status_code)
         except Exception as exc:
             return _err("analysis_error", f"Text analysis could not be completed: {str(exc)[:100]}", 500)
-        data = result.model_dump(mode="json")
+        data = result.model_dump(mode="json", exclude={"tanglish"} if result.tanglish is None else None)
         data["provider_used"] = used_provider
         return data
 
@@ -168,7 +179,7 @@ def create_app(engine_provider=get_default_engine) -> FastAPI:
         except ValueError:
             return _err("request_too_large", "Request exceeds size limit.", 413)
         try:
-            payload = AnalyzeTextRequest.model_validate_json(raw)
+            payload = TextRequest.model_validate_json(raw)
         except ValidationError as exc:
             too_long = any(e.get("type") == "string_too_long" for e in exc.errors())
             return _err("text_too_long" if too_long else "invalid_text",

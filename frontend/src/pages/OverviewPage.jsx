@@ -26,9 +26,10 @@ import {
 } from 'recharts'
 import AppShell from '../components/AppShell.jsx'
 import InvestigationTools, { OriginTool } from '../components/InvestigationTools.jsx'
-import { Snowfall } from '../components/WorkspaceHero.jsx'
+import { EvidencePhoto } from '../components/WorkspaceHero.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useLanguage } from '../contexts/LanguageContext.jsx'
+import { useScrollReveal } from '../contexts/useScrollReveal.js'
 import { getHistory } from '../services/history.js'
 import { t } from '../services/i18n.js'
 
@@ -36,6 +37,8 @@ export default function OverviewPage() {
   const { lang } = useLanguage()
   const { user } = useAuth()
   const [daysWindow, setDaysWindow] = useState(30)
+  const activityRef = useScrollReveal()
+  const coverageRef = useScrollReveal()
 
   const history = useMemo(() => getHistory(), [])
 
@@ -43,7 +46,8 @@ export default function OverviewPage() {
     const totalInvestigations = history.length
     let claimsInvestigated = 0
     let verifiedClaims = 0
-    let flaggedClaims = 0
+    let refutedClaims = 0
+    let fakeClaims = 0
     let unverifiedClaims = 0
 
     const byType = { text: 0, url: 0, image: 0, audio: 0 }
@@ -65,7 +69,8 @@ export default function OverviewPage() {
       claimsInvestigated += claims.length
       for (const c of claims) {
         if (c.evidence_status === 'retrieved' && c.verdict === 'supported') verifiedClaims += 1
-        else if (c.evidence_status === 'retrieved' && c.verdict === 'refuted') flaggedClaims += 1
+        else if (c.evidence_status === 'retrieved' && c.verdict === 'refuted') refutedClaims += 1
+        else if (c.verdict === 'fake') fakeClaims += 1
         else unverifiedClaims += 1
       }
 
@@ -82,7 +87,8 @@ export default function OverviewPage() {
 
     const verdictData = [
       { name: t('claim_supported', lang), value: verifiedClaims, color: 'var(--verification)' },
-      { name: t('claim_refuted', lang), value: flaggedClaims, color: 'var(--danger)' },
+      { name: t('claim_refuted', lang), value: refutedClaims, color: 'var(--danger)' },
+      { name: t('claim_fake', lang), value: fakeClaims, color: 'var(--amber)' },
       { name: t('claim_unverified', lang), value: unverifiedClaims, color: 'var(--chart-neutral)' },
     ].filter((d) => d.value > 0)
 
@@ -92,7 +98,7 @@ export default function OverviewPage() {
       totalInvestigations,
       claimsInvestigated,
       verifiedClaims,
-      flaggedClaims,
+      flaggedClaims: refutedClaims + fakeClaims,
       unverifiedClaims,
       byType,
       byLang,
@@ -105,14 +111,13 @@ export default function OverviewPage() {
   return (
     <AppShell>
     <div className="frost-workspace frost-dashboard">
-      <header className="arctic-banner dashboard-banner">
-        <Snowfall />
+      <header className="evidence-cover dashboard-banner">
         <div className="dashboard-banner__copy">
-          <span className="frost-kicker"><ScanLine size={17} /> {t('overview_title', lang)}</span>
           <h1>Welcome, {user?.name || 'Investigator'}.</h1>
-          <p>Start a new investigation or pick up a report from your workspace.</p>
-          <a className="btn btn--primary" href="#investigation-tools">Choose an investigation</a>
+          <p>Check a new source or return to your reports.</p>
+          <a className="btn btn--primary" href="#investigation-tools">Start an investigation</a>
         </div>
+        <EvidencePhoto />
       </header>
 
       <section id="investigation-tools" aria-labelledby="dashboard-tools-title">
@@ -198,7 +203,7 @@ export default function OverviewPage() {
       {history.length > 0 && (
         <>
           {/* Activity + Verdict Distribution */}
-          <div className="charts-grid-main">
+          <div className="charts-grid-main dashboard-activity-charts" ref={activityRef}>
             <div className="card">
               <div className="section-header">
                 <h2 className="section-title">{t('chart_activity', lang)}</h2>
@@ -307,7 +312,7 @@ export default function OverviewPage() {
           </div>
 
           {/* Bottom Distribution Row */}
-          <div className="charts-grid-bottom">
+          <div className="charts-grid-bottom dashboard-activity-charts" ref={coverageRef}>
             <div className="card">
               <div className="section-header">
                 <h2 className="section-title">{t('chart_input_dist', lang)}</h2>

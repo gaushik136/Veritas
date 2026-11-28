@@ -2,7 +2,7 @@
   return Number.isFinite(value) && value >= 0 && value <= 1 ? Math.round(value * 100) : null;
 }
 
-const VERDICTS = new Set(['supported', 'refuted', 'unverified', 'insufficient_evidence', 'misleading']);
+const VERDICTS = new Set(['supported', 'refuted', 'fake', 'unverified', 'insufficient_evidence', 'misleading']);
 export const RELATIONSHIPS = {
   supports: { label: 'Supports', name: 'Supporting evidence', color: 'var(--report-supported)' },
   contradicts: { label: 'Contradicts', name: 'Contradicting evidence', color: 'var(--report-refuted)' },
@@ -15,8 +15,15 @@ export const EVIDENCE_STATES = {
   limited: 'Limited evidence',
   conflicting: 'Conflicting evidence',
   no_evidence: 'No evidence found',
+  no_support: 'No supporting evidence',
   retrieval_failed: 'Retrieval failed',
   unavailable: 'Search unavailable',
+};
+
+export const EVIDENCE_PROVIDERS = { brave: 'Brave Search', wikipedia: 'Wikipedia' };
+export const REVIEW_STATES = {
+  complete: 'Review complete', partial: 'Partial review', no_evidence: 'No passages found',
+  retrieval_failed: 'Search failed', unavailable: 'Search unavailable', no_claims: 'No claims extracted',
 };
 
 export const EVIDENCE_ISSUES = {
@@ -68,4 +75,21 @@ export function countBy(items, field) {
     counts.set(item[field], (counts.get(item[field]) ?? 0) + 1);
   }
   return counts;
+}
+
+export function summarizeEvidence(claims) {
+  const items = claims.flatMap(claim => claim.evidenceItems);
+  const rows = claims.map(claim => ({
+    total: claim.evidenceItems.length,
+    counts: countBy(claim.evidenceItems, 'relationship'),
+  }));
+  const roles = countBy(items, 'source_role');
+  const primary = roles.get('primary') ?? 0;
+  const secondary = roles.get('secondary') ?? 0;
+  return {
+    rows,
+    total: items.length,
+    covered: rows.filter(row => row.total > 0).length,
+    provenance: { primary, secondary, unclear: items.length - primary - secondary },
+  };
 }

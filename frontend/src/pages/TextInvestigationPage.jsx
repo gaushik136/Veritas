@@ -1,80 +1,27 @@
 import { useRef, useState } from 'react';
 import {
-  AlignCenter, AlignLeft, AlertTriangle, Bold, Check, FileSearch,
+  AlignCenter, AlignLeft, AlertTriangle, Bold, Check, ChevronDown, FileSearch,
   FileText, Italic, List, ListChecks, RotateCcw, ScanLine, Search,
   ShieldCheck, Underline,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import AppShell from '../components/AppShell.jsx';
 import LanguageCards from '../components/LanguageCards.jsx';
+import WorkspaceHero from '../components/WorkspaceHero.jsx';
 import { useLanguage } from '../contexts/LanguageContext.jsx';
 import { useToast } from '../contexts/ToastContext.jsx';
 import { analyzeText, detectAI, predict } from '../services/api.js';
 import { saveAnalysis } from '../services/history.js';
-import { t } from '../services/i18n.js';
+import { SUPPORTED_LANGUAGES, t } from '../services/i18n.js';
 import '../styles/investigation.css';
 
 const MAX_CHARS = 10000;
-const MIN_CHARS = 50;
 
 const SCOPE = [
   { key: 'scope_claims', description: 'scope_claims_desc', icon: ListChecks },
   { key: 'scope_evidence_review', description: 'scope_evidence_desc', icon: Search },
   { key: 'scope_credibility', description: 'scope_credibility_desc', icon: ShieldCheck },
 ];
-
-const NODES = [
-  [210, 110], [153, 61], [154, 158], [97, 106], [66, 58], [62, 167], [264, 53],
-  [267, 156], [325, 101], [369, 57], [380, 155], [317, 190], [34, 109], [115, 26],
-  [309, 25], [400, 101], [101, 196], [353, 195],
-];
-const LINKS = [
-  [0, 1], [0, 2], [0, 6], [0, 7], [1, 3], [1, 4], [1, 6], [1, 13], [2, 3],
-  [2, 5], [2, 7], [2, 16], [3, 4], [3, 5], [3, 12], [4, 13], [5, 12], [5, 16],
-  [6, 8], [6, 14], [7, 8], [7, 11], [8, 9], [8, 10], [8, 15], [9, 14], [9, 15],
-  [10, 15], [10, 17], [11, 17],
-];
-
-function IntelligenceNetwork({ active }) {
-  return (
-    <div className={`intelligence-network${active ? ' intelligence-network--active' : ''}`} aria-hidden="true">
-      <div className="intelligence-network__grid" />
-      <div className="intelligence-network__diagram">
-        {[42, 72, 100].map(radius => (
-          <span key={radius} className="intelligence-network__ring" style={{ '--ring-size': `${radius * 2}px` }} />
-        ))}
-        {LINKS.map(([from, to], i) => {
-          const [x, y] = NODES[from];
-          const [endX, endY] = NODES[to];
-          const dx = endX - x;
-          const dy = endY - y;
-          return (
-            <span
-              key={`${from}-${to}`}
-              className={`intelligence-network__link${i % 5 === 0 ? ' intelligence-network__link--pulse' : ''}`}
-              style={{
-                left: x,
-                top: y,
-                width: Math.hypot(dx, dy),
-                transform: `rotate(${Math.atan2(dy, dx)}rad)`,
-                '--pulse-delay': `${-(i % 9)}s`,
-              }}
-            />
-          );
-        })}
-        {NODES.slice(1).map(([x, y], i) => (
-          <span
-            key={x}
-            className={`intelligence-network__node${i % 3 === 0 ? ' intelligence-network__node--accent' : ''}`}
-            style={{ left: x, top: y }}
-          />
-        ))}
-        <span className="intelligence-network__core"><ScanLine size={22} strokeWidth={1.6} /></span>
-      </div>
-      <div className="intelligence-network__scan" />
-    </div>
-  );
-}
 
 const STAGES = [
   { title: 'text_input_stage', detail: 'text_input_stage_desc', icon: FileText },
@@ -111,6 +58,7 @@ export default function TextInvestigationPage() {
   const { addToast } = useToast();
   const navigate = useNavigate();
   const [text, setText] = useState('');
+  const [inputLang, setInputLang] = useState('auto');
   const [outputLang, setOutputLang] = useState('auto');
   const [alignment, setAlignment] = useState('left');
   const [progress, setProgress] = useState(null);
@@ -135,13 +83,13 @@ export default function TextInvestigationPage() {
 
   async function handleAnalyze(event) {
     event.preventDefault();
-    if (loading || input.length < MIN_CHARS) return;
+    if (loading || !input) return;
 
     setError(null);
     setProgress({ activeStep: 1, status: 'text_waiting' });
     try {
       const resolvedLang = outputLang === 'auto' ? undefined : outputLang;
-      const analysis = await analyzeText(input, resolvedLang);
+      const analysis = await analyzeText(text, resolvedLang, undefined, inputLang);
       setProgress({ activeStep: 2, status: 'text_supplementary' });
       const [aiResult, mlResult] = await Promise.allSettled([
         detectAI(input),
@@ -168,7 +116,10 @@ export default function TextInvestigationPage() {
       addToast('Investigation complete', 'success');
       navigate(`/results/${entryId}`);
     } catch (err) {
-      setError(err?.message || 'Analysis failed. Please try again.');
+      setError({
+        message: err?.message || 'Analysis failed. Please try again.',
+        interpretation: err?.tanglish?.normalized_text,
+      });
     } finally {
       setProgress(null);
     }
@@ -177,26 +128,34 @@ export default function TextInvestigationPage() {
   return (
     <AppShell>
       <div className="investigation-workspace" lang={lang}>
-        <header className="investigation-hero">
-          <div className="investigation-hero__copy">
-            <span className="investigation-hero__category"><FileSearch size={15} /> {t('nav_new_investigation', lang)}</span>
-            <h1>{t('text_title', lang)}</h1>
-            <p>{t('text_sub', lang)}</p>
-          </div>
-          <IntelligenceNetwork active={loading} />
-        </header>
+        <WorkspaceHero title={t('text_title', lang)} subtitle={t('text_sub', lang)} icon={FileSearch} />
 
         {progress && <InvestigationProgress {...progress} lang={lang} />}
 
         <form className="investigation-form" onSubmit={handleAnalyze}>
           <section className="investigation-editor">
-            <header className="investigation-editor__header">
-              <span className="investigation-icon"><FileText size={20} /></span>
-              <div>
-                <h2><label htmlFor="investigation-text">{t('text_source', lang)}</label></h2>
-                <p>{t('text_source_hint', lang)}</p>
+            <div className="investigation-editor__intro">
+              <header className="investigation-editor__header">
+                <span className="investigation-icon"><FileText size={20} /></span>
+                <div>
+                  <h2><label htmlFor="investigation-text">{t('text_source', lang)}</label></h2>
+                  <p>{t('text_source_hint', lang)}</p>
+                </div>
+              </header>
+              <div className="investigation-input-language">
+                <label htmlFor="investigation-input-language">{t('text_input_language', lang)}</label>
+                <div className="investigation-input-language__select">
+                  <select className="select-field" id="investigation-input-language" value={inputLang} disabled={loading}
+                    onChange={event => { setInputLang(event.target.value); setError(null); }} aria-describedby="investigation-tanglish-hint">
+                    <option value="auto">{t('lang_auto', lang)}</option>
+                    {SUPPORTED_LANGUAGES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
+                    <option value="tanglish">Tanglish</option>
+                  </select>
+                  <ChevronDown size={15} aria-hidden="true" />
+                </div>
+                <small id="investigation-tanglish-hint">Tanglish · {t('text_tanglish_hint', lang)}</small>
               </div>
-            </header>
+            </div>
 
             <div className="investigation-editor__field">
               <div className="investigation-editor__toolbar" role="group" aria-label="Text formatting">
@@ -230,14 +189,17 @@ export default function TextInvestigationPage() {
                 disabled={loading}
               />
               <div className="investigation-editor__meta" id="investigation-text-limit">
-                <span>{t('text_minimum', lang)}</span>
                 <span>{text.length.toLocaleString()} / {MAX_CHARS.toLocaleString()}</span>
               </div>
             </div>
 
             {error && (
               <div className="alert-banner alert-banner--error" role="alert">
-                <AlertTriangle size={16} /><span>{error}</span>
+                <AlertTriangle size={16} />
+                <div>
+                  <span>{error.message}</span>
+                  {error.interpretation && <p lang="en">Possible English interpretation: {error.interpretation}</p>}
+                </div>
               </div>
             )}
 
@@ -245,7 +207,7 @@ export default function TextInvestigationPage() {
               <button className="btn btn--ghost" onClick={() => { setText(''); setError(null); textareaRef.current?.focus(); }} disabled={loading || !text} type="button">
                 <RotateCcw size={15} /> {t('btn_clear', lang)}
               </button>
-              <button className="btn investigation-submit" disabled={loading || input.length < MIN_CHARS} type="submit">
+              <button className="btn investigation-submit" disabled={loading || !input} type="submit">
                 <ScanLine size={17} /> {loading ? t('text_running', lang) : t('btn_analyze_content', lang)}
               </button>
             </div>

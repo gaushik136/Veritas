@@ -111,6 +111,25 @@ def test_groq_valid_json_parsing(monkeypatch):
     assert result.model_used == "qwen/qwen3.8-27b"
 
 
+def test_no_support_verdict_and_score_reach_api(monkeypatch):
+    text = "The town signed the Brindlefax Treaty in 1874."
+    monkeypatch.setenv("GROQ_API_KEY", "fixture-key")
+    monkeypatch.setenv("EVIDENCE_SEARCH_PROVIDER", "wikipedia")
+    monkeypatch.setattr("src.services.evidence_analysis.retrieve", lambda *_: ([], []))
+    mock_client = MagicMock()
+    mock_client.chat.completions.create.return_value = _mock_groq_response({"claims": [{"text": text}]})
+    with patch("groq.Groq", return_value=mock_client):
+        response = TestClient(create_app()).post("/api/v1/analyze-text", json={"text": text})
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["claims"][0]["verdict"] == "fake"
+    assert result["claims"][0]["evidence_status"] == "no_evidence"
+    assert result["credibility_score_available"] is True
+    assert result["credibility_score"] == 0
+    mock_client.chat.completions.create.assert_called_once()
+
+
 def test_groq_malformed_json(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "gsk_test_key")
 
@@ -201,7 +220,7 @@ def test_provider_groq_returns_result(monkeypatch):
     with patch("src.services.groq_service.analyze_news_text", return_value=fake_result) as mock_groq:
         result, used = provider_manager.analyze_text("Test article text", output_lang="ta")
 
-    mock_groq.assert_called_once_with("Test article text", output_lang="ta")
+    mock_groq.assert_called_once_with("Test article text", output_lang="ta", input_lang="auto")
     assert used == "groq"
     assert result.language == "ta"
 
@@ -231,6 +250,7 @@ def test_ready_endpoint_has_provider_fields():
     assert "groq_configured" in data
     assert "gemini_configured" not in data
     assert data["supported_languages"] == ["en", "ta", "hi"]
+    assert data["supported_input_languages"] == ["en", "ta", "hi", "tanglish"]
 
 
 def test_analyze_text_endpoint_with_output_lang():
@@ -256,7 +276,7 @@ def test_analyze_text_endpoint_with_output_lang():
     body = res.json()
     assert body["provider_used"] == "groq"
     assert body["language"] == "ta"
-    mock_fn.assert_called_once_with("ISRO launched a new satellite today.", "ta")
+    mock_fn.assert_called_once_with("ISRO launched a new satellite today.", "ta", input_lang="auto")
 
 
 # ---------------------------------------------------------------------------

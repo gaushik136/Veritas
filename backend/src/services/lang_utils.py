@@ -1,10 +1,13 @@
 """Language detection and multilingual prompt utilities for VERITAS.
 
 Supported languages: English (en), Tamil (ta), Hindi (hi).
-Handles mixed-language inputs (Tamil-English, Hindi-English code-switching).
+Handles mixed-script inputs and screens Latin text for possible Tanglish.
 """
 from __future__ import annotations
 import re
+from typing import Literal
+
+InputLanguage = Literal["auto", "en", "ta", "hi", "tanglish"]
 
 SUPPORTED_LANGUAGES: dict[str, str] = {
     "en": "English",
@@ -15,6 +18,24 @@ SUPPORTED_LANGUAGES: dict[str, str] = {
 # Unicode block ranges
 _TAMIL_RANGE = re.compile(r"[\u0B80-\u0BFF]")
 _DEVANAGARI_RANGE = re.compile(r"[\u0900-\u097F]")  # Hindi / Devanagari
+
+# These cues decide when to ask Groq to interpret Latin text. They do not assign a language.
+_LATIN_WORD = re.compile(r"[a-z]+")
+_TANGLISH_VERB = re.compile(
+    r"(?:aa?ch(?:ch)?(?:u|aa?)|aa?ga(?:la|lai|le)|aa?y?iduchu|"
+    r"(?:pan+|nadak+|var|poo?|theriy)(?:ala|alai|la|le|adhu)|"
+    r"van[dt]h?(?:aa?n|ee?n|aa?nga|uchu|utten)|"
+    r"(?:pan+|sol+|son+|iruk+)(?:i[rt]+u[ck]+(?:anga|u)|iruk+anga|ichu|aanga|anga|adhu|athu|ee?n|aa|udhu)|"
+    r"(?:pann|irukk|sol|soll|paar)(?:una|unga|uven|anum|anumaa|uren))"
+)
+_TANGLISH_CONTEXT = re.compile(
+    r"(?:ava(?:n|l|nga)|ivanga|inga|anga|in[dt]ha|an[dt]ha|[ia][dt]hu|"
+    r"en+a|ep+adi|ethukku|ennaikku|enakku|naan|naanga|nethu|namma|neenga|romba|unmai(?:yaa?)?|unma[yi]aa?|"
+    r"il+(?:ai|a|e|aya|aiya)|po[iy]|solraanga|solranga|sonna(?:dhu|thu))"
+)
+_TANGLISH_PARTICLES = {"ah", "la", "le", "nu", "oda", "ya"}
+_TANGLISH_INFLECTION = re.compile(r"[a-z]{2,}(?:t{1,2}ee?n|ttan|ttanga|irukken|irukkom|kiranga|kiren|radhu|rathu|anum)")
+_CODE_MIX_CONTEXT = {"false", "fake", "news", "real", "rumor", "rumour", "true", "truth"}
 
 
 def detect_language(text: str) -> str:
@@ -46,6 +67,25 @@ def detect_language(text: str) -> str:
     if devanagari_ratio >= 0.05:
         return "hi"
     return "en"
+
+
+def may_be_tanglish(text: str) -> bool:
+    """Screen Latin-script text using Tamil verb forms, grammar and adjacent words."""
+    if detect_language(text) != "en":
+        return False
+    # Preserve vowel length for common aa/ee spellings while tolerating emphasis.
+    words = [re.sub(r"([aeiou])\1{2,}", r"\1\1", word) for word in _LATIN_WORD.findall(text.casefold())]
+    if len(words) < 2:
+        return False
+    if any(_TANGLISH_VERB.fullmatch(word) for word in words):
+        return True
+    if re.fullmatch(r"il+(?:a|ai|e|aya|aiya)", words[-1]):
+        return True
+    context = sum(bool(_TANGLISH_CONTEXT.fullmatch(word)) for word in words)
+    particles = sum(word in _TANGLISH_PARTICLES for word in words)
+    return context >= 2 or bool(context and (
+        particles or _CODE_MIX_CONTEXT.intersection(words) or any(_TANGLISH_INFLECTION.fullmatch(word) for word in words)
+    ))
 
 
 def validate_output_language(lang: str | None) -> str:

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle, ArrowLeft, Bot, Download, ExternalLink, FileText,
@@ -8,18 +8,23 @@ import AppShell from '../components/AppShell.jsx';
 import WorkspaceHero from '../components/WorkspaceHero.jsx';
 import { ReportClaim, ReportMeter, VerdictDistribution } from '../components/InvestigationResults.jsx';
 import EvidenceExplorer from '../components/EvidenceExplorer.jsx';
+import ReportInsights, { ReportFacts, reportRunDetails } from '../components/ReportInsights.jsx';
 import { getAnalysis } from '../services/history.js';
 import { formatAudioTime } from '../services/audio.js';
-import { EVIDENCE_STATES, evidenceScore, normalizeClaim, percentage, sourceUrl } from '../services/reportData.js';
+import { EVIDENCE_STATES, REVIEW_STATES, evidenceScore, normalizeClaim, percentage, sourceUrl, summarizeEvidence } from '../services/reportData.js';
 import '../styles/report.css';
 
 const INPUT_TYPES = { text: 'Text', url: 'URL', image: 'Image', audio: 'Audio' };
 
-function reportVerdict(score, archived) {
+function reportVerdict(score, archived, claims) {
   if (archived) return { label: 'Historical model assessment', color: 'var(--report-neutral)' };
   if (score === null) return { label: 'Uncertain claims remain', color: 'var(--report-neutral)' };
   if (score === 100) return { label: 'All claims supported', color: 'var(--report-supported)' };
-  if (score === 0) return { label: 'All claims contradicted', color: 'var(--report-refuted)' };
+  if (score === 0) {
+    if (claims.every(claim => claim.verdict === 'fake')) return { label: 'Fake (no supporting evidence)', color: 'var(--report-amber)' };
+    if (claims.some(claim => claim.verdict === 'fake')) return { label: 'No claims supported', color: 'var(--report-amber)' };
+    return { label: 'All claims contradicted', color: 'var(--report-refuted)' };
+  }
   return { label: 'Mixed claim verdicts', color: 'var(--report-amber)' };
 }
 
@@ -44,14 +49,19 @@ export default function ResultsPage() {
 function InvestigationReport({ entry }) {
   const navigate = useNavigate();
   const analysis = entry.gemini || {};
+  const tanglish = analysis.tanglish;
   const evidenceReport = analysis.evidence_report;
   const archived = !evidenceReport;
-  const [tab, setTab] = useState(archived ? 'claims' : 'sources');
+  const [tab, setTab] = useState(archived ? 'claims' : 'analysis');
   const [filter, setFilter] = useState('all');
+  const [evidenceClaimIndex, setEvidenceClaimIndex] = useState(undefined);
+  const sectionRef = useRef(null);
   const claims = (analysis.claims || []).map(normalizeClaim);
+  const evidence = summarizeEvidence(claims);
+  const runDetails = evidenceReport ? reportRunDetails(analysis, evidenceReport) : [];
   const sources = (analysis.sources || []).filter(source => source && sourceUrl(source.url));
   const score = percentage(evidenceScore(entry));
-  const verdict = claims.length ? reportVerdict(score, archived) : { label: 'No claims to assess', color: 'var(--report-neutral)' };
+  const verdict = claims.length ? reportVerdict(score, archived, claims) : { label: 'No claims to assess', color: 'var(--report-neutral)' };
   const summary = analysis.summary || entry.summary;
   const reportDate = new Date(entry.timestamp).toLocaleString();
   const inputType = INPUT_TYPES[entry.inputType] || entry.inputType;
@@ -61,12 +71,26 @@ function InvestigationReport({ entry }) {
     .filter(({ claim }) => filter === 'all' || claim.verdict === filter);
 
   const tabs = [
+    ...(evidenceReport ? [{ key: 'analysis', label: 'Evidence Analysis' }] : []),
     { key: 'claims', label: `Claim Analysis (${claims.length})` },
     { key: 'sources', label: archived ? 'Archived Source Suggestions' : 'Evidence Explorer' },
     ...(entry.transcript ? [{ key: 'transcript', label: 'Transcript' }] : []),
     { key: 'methodology', label: 'Methodology' },
     { key: 'limitations', label: 'Limitations' },
   ];
+
+  function showSection(section) {
+    setTab(section);
+    requestAnimationFrame(() => {
+      sectionRef.current?.focus({ preventScroll: true });
+      sectionRef.current?.scrollIntoView({ block: 'start' });
+    });
+  }
+
+  function inspectEvidence(index) {
+    setEvidenceClaimIndex(index);
+    showSection('sources');
+  }
 
   function handleShare() {
     if (navigator.share) {
@@ -87,6 +111,16 @@ function InvestigationReport({ entry }) {
       '',
       '## Summary',
       summary || '',
+      ...(evidenceReport ? ['', '## Evidence analysis',
+        `Search outcome: ${REVIEW_STATES[evidenceReport.status] || 'Unavailable'}`,
+        `Claims with passages: ${evidence.covered} of ${claims.length}`,
+        `Distinct source URLs: ${evidenceReport.retrieved_sources ?? 'Unavailable'}`,
+        ...runDetails.map(([label, value]) => `${label}: ${value}`),
+        ...(claims.length ? ['', '| Claim | Supports | Contradicts | Neutral | Insufficient |', '|---|---:|---:|---:|---:|',
+          ...evidence.rows.map(({ counts }, index) => `| ${index + 1} | ${counts.get('supports') ?? 0} | ${counts.get('contradicts') ?? 0} | ${counts.get('neutral') ?? 0} | ${counts.get('insufficient') ?? 0} |`)] : []),
+      ] : []),
+      ...(tanglish ? ['', '## Original Tanglish input', tanglish.original_text, '',
+        '## English interpretation', tanglish.normalized_text] : []),
       ...(entry.transcript ? ['', '## Reviewed Transcript', entry.transcript] : []),
       '',
       '## Claims',
@@ -119,13 +153,14 @@ function InvestigationReport({ entry }) {
 
   return (
     <div className="report-layout investigation-report">
-      <WorkspaceHero title="Verification report" subtitle={`${inputType} investigation · ${reportDate}`} icon={ShieldCheck} eyebrow="Investigation findings" />
+      <WorkspaceHero title="Verification report" subtitle={`${inputType} investigation · ${reportDate}`} icon={ShieldCheck} />
       <header className="report-header-bar">
         <button className="btn btn--ghost btn--sm" onClick={() => navigate(-1)} type="button">
           <ArrowLeft size={14} /> Back to Investigations
         </button>
         <div className="report-header-actions">
           <span className="report-meta-chip">{inputType}</span>
+          {tanglish && <span className="report-meta-chip" title="Input language">Tanglish</span>}
           {(entry.output_lang || entry.language) && <span className="report-meta-chip" title="Report language preference">{entry.output_lang || entry.language}</span>}
           <button className="btn btn--secondary btn--sm" onClick={handleShare} type="button"><Share2 size={13} /> Share</button>
           <button className="btn btn--secondary btn--sm" onClick={handleExport} type="button"><Download size={13} /> Export</button>
@@ -135,15 +170,26 @@ function InvestigationReport({ entry }) {
       {archived && <div className="alert-banner alert-banner--info"><Info size={17} /> This report predates live retrieval. Its saved verdicts and source suggestions are historical model output.</div>}
       <div className="report-overview">
         <section className="report-panel report-overview__assessment">
-          <p className="report-overview__timestamp">{reportDate}</p>
           <h2>Credibility assessment</h2>
           <span className="report-overview__verdict" style={{ '--assessment-color': verdict.color }}><ShieldCheck size={17} /> {verdict.label}</span>
           {summary && <p className="report-overview__summary">{summary}</p>}
           {score !== null && <ReportMeter label="Share of claims supported" value={score} color={verdict.color} />}
           {!archived && score === null && <p className="frost-note">An overall score requires a decisive verdict on every claim.</p>}
         </section>
-        <VerdictDistribution claims={claims} archived={archived} filter={filter} onFilter={nextFilter => { setFilter(nextFilter); setTab('claims'); }} />
+        <VerdictDistribution claims={claims} archived={archived} filter={filter} onFilter={nextFilter => { setFilter(nextFilter); showSection('claims'); }} />
       </div>
+
+      {evidenceReport && <ReportFacts report={evidenceReport} evidence={evidence} count={claims.length} />}
+
+      {tanglish && (
+        <section className="report-panel report-transcript" aria-labelledby="tanglish-interpretation-heading">
+          <h2 id="tanglish-interpretation-heading">Tanglish interpretation</h2>
+          <h3>Original input</h3>
+          <p className="report-overview__summary" lang="ta-Latn">{tanglish.original_text}</p>
+          <h3>English interpretation</h3>
+          <p className="report-overview__summary" lang="en">{tanglish.normalized_text}</p>
+        </section>
+      )}
 
       <nav className="report-tabs-row" aria-label="Report sections">
         {tabs.map(({ key, label }) => (
@@ -159,7 +205,8 @@ function InvestigationReport({ entry }) {
         ))}
       </nav>
 
-      <div className="report-tab-content" key={tab}>
+      <div className="report-tab-content" key={tab} ref={sectionRef} tabIndex={-1} role="region" aria-label={tabs.find(item => item.key === tab).label}>
+        {tab === 'analysis' && evidenceReport && <ReportInsights claims={claims} evidence={evidence} details={runDetails} report={evidenceReport} onInspect={inspectEvidence} />}
         {tab === 'transcript' && (
           <section className="report-panel report-transcript">
             <h2><FileText size={18} /> Reviewed transcript</h2>
@@ -185,7 +232,7 @@ function InvestigationReport({ entry }) {
           </section>
         )}
 
-        {tab === 'sources' && evidenceReport && <EvidenceExplorer claims={claims} report={evidenceReport} />}
+        {tab === 'sources' && evidenceReport && <EvidenceExplorer claims={claims} report={evidenceReport} initialClaimIndex={evidenceClaimIndex} />}
 
         {tab === 'sources' && archived && (
           <div className="sources-list">
@@ -220,7 +267,7 @@ function InvestigationReport({ entry }) {
                     { n: '01', title: 'Content Ingestion', desc: 'Submitted text, extracted articles, image text and reviewed audio transcripts are prepared for analysis.' },
                     { n: '02', title: 'Claim Extraction', desc: 'Key factual assertions are identified and isolated from the content using large language model analysis.' },
                     { n: '03', title: 'Evidence Retrieval and Review', desc: 'The configured search provider returns original passages. Groq assesses each passage against its specific claim.' },
-                    { n: '04', title: 'Verdict and Coverage', desc: 'A decisive verdict requires a strong, directly relevant first-hand passage and a completed assessment. Conflicting or limited evidence leaves the claim uncertain.' },
+                    { n: '04', title: 'Verdict and Coverage', desc: 'Direct evidence can support or refute a claim. When a completed review finds no supporting evidence, the claim is marked Fake. Conflicting evidence, weak support, or incomplete checks leave the claim uncertain.' },
                     { n: '05', title: 'Report Generation', desc: 'A structured investigation report is generated summarizing findings, verdict distribution and source citations.' },
                   ].map(({ n, title, desc }) => (
                     <div key={n} className="methodology-step">

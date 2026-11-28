@@ -1,132 +1,67 @@
-"""Test Groq API connection and configuration using the official Groq SDK.
+"""Verify Groq credentials and JSON completions without printing secrets."""
 
-Security: Never prints or logs the API key or any secrets.
-"""
+import json
 import os
-import sys
-from pathlib import Path
+
+from src.services.analysis_schemas import load_env_fallback
+from src.services.groq_service import GROQ_DEFAULT_MODEL
 
 
-def load_env() -> dict[str, str]:
-    env_vars = {}
-    env_path = Path(__file__).resolve().parent / ".env"
-    if env_path.is_file():
-        try:
-            for line in env_path.read_text(encoding="utf-8-sig").splitlines():
-                line = line.strip()
-                if line and not line.startswith("#") and "=" in line:
-                    k, v = line.split("=", 1)
-                    k = k.strip()
-                    v = v.strip().strip("'\"")
-                    env_vars[k] = v
-                    os.environ.setdefault(k, v)
-        except Exception:
-            pass
-    return env_vars
+def main() -> int:
+    load_env_fallback()
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    if not api_key:
+        print("Set GROQ_API_KEY in backend/.env or in the environment.")
+        return 1
 
-
-def sanitize_message(msg: str, secret: str) -> str:
-    if secret and secret in msg:
-        msg = msg.replace(secret, "[REDACTED]")
-    return msg
-
-
-def main():
-    env_vars = load_env()
-    api_key = os.environ.get("GROQ_API_KEY") or env_vars.get("GROQ_API_KEY", "")
-    model = os.environ.get("GROQ_MODEL") or env_vars.get("GROQ_MODEL", "")
-
-    key_found = bool(api_key.strip())
-
-    sdk_installed = False
-    groq_mod = None
+    model = os.getenv("GROQ_MODEL", "").strip() or GROQ_DEFAULT_MODEL
     try:
         import groq
-        groq_mod = groq
-        sdk_installed = True
     except ImportError:
-        sdk_installed = False
+        print("Install the backend requirements to run this check.")
+        return 1
 
-    auth_success = False
-    model_available = False
-    test_response_success = False
-    error_details = None
-    response_text = ""
+    stage = "authentication and model listing"
+    try:
+        with groq.Groq(api_key=api_key, timeout=12, max_retries=0) as client:
+            models = client.models.list()
+            print("Groq accepted the API key.")
+            if not any(item.id == model for item in models.data):
+                print(f"The configured model is unavailable to this key ({model}).")
+                return 1
 
-    if not key_found:
-        error_details = "GROQ_API_KEY is not configured in backend/.env"
-    elif not model:
-        error_details = "GROQ_MODEL is not configured in backend/.env"
-    elif not sdk_installed:
-        error_details = "The groq SDK is not installed. Run: pip install groq"
-    else:
-        try:
-            client = groq_mod.Groq(api_key=api_key.strip())
-
-            # Send a test chat completion request
-            chat_completion = client.chat.completions.create(
-                messages=[
-                    {
-                        "role": "user",
-                        "content": "Respond with the word SUCCESS only.",
-                    }
-                ],
+            stage = "JSON completion"
+            response = client.chat.completions.create(
                 model=model,
-                max_tokens=10,
-                temperature=0.0,
+                messages=[{"role": "user", "content": 'Return the JSON object {"ok": true}.'}],
+                response_format={"type": "json_object"},
+                max_tokens=500,
+                temperature=0.1,
             )
+            content = response.choices[0].message.content if response.choices else None
+            try:
+                payload = json.loads(content or "null")
+            except ValueError:
+                payload = None
+            if not isinstance(payload, dict) or payload.get("ok") is not True:
+                print("Groq returned an unexpected response to the JSON completion check.")
+                return 1
+    except groq.AuthenticationError:
+        print("Groq rejected the API key (HTTP 401).")
+        return 1
+    except groq.APITimeoutError:
+        print(f"Groq timed out during {stage}.")
+        return 1
+    except groq.APIConnectionError:
+        print(f"Could not connect to Groq during {stage}.")
+        return 1
+    except groq.APIStatusError as error:
+        print(f"Groq returned HTTP {error.status_code} during {stage}.")
+        return 1
 
-            auth_success = True
-            model_available = True
-
-            if chat_completion.choices:
-                msg = chat_completion.choices[0].message.content or ""
-                if msg.strip():
-                    test_response_success = True
-                    response_text = msg.strip()
-                else:
-                    error_details = "Received an empty response from model."
-            else:
-                error_details = "No completion choices returned by model."
-
-        except groq_mod.AuthenticationError as exc:
-            auth_success = False
-            error_details = f"Authentication failed: {sanitize_message(str(exc), api_key)}"
-        except groq_mod.NotFoundError as exc:
-            auth_success = True
-            model_available = False
-            error_details = f"Model unavailable (404): {sanitize_message(str(exc), api_key)}"
-        except groq_mod.BadRequestError as exc:
-            auth_success = True
-            error_details = f"Bad request: {sanitize_message(str(exc), api_key)}"
-        except Exception as exc:
-            err_str = str(exc)
-            if "401" in err_str:
-                auth_success = False
-            elif "404" in err_str:
-                auth_success = True
-                model_available = False
-            error_details = sanitize_message(err_str, api_key)
-
-    # Output structured report
-    print("--- DIAGNOSTIC RESULTS ---")
-    print(f"API key configuration: {'Found' if key_found else 'Missing'}")
-    print(f"Configured model: {model}")
-    print(f"Groq SDK: {'Installed' if sdk_installed else 'Missing'}")
-    print(f"API authentication: {'Successful' if auth_success else 'Failed'}")
-    print(f"Model availability: {'Available' if model_available else 'Unavailable'}")
-    print(f"Test response: {'Successful' if test_response_success else 'Failed'}")
-    if response_text:
-        print(f"Response content: {response_text}")
-    if error_details:
-        print(f"Error details: {error_details}")
-    print("--------------------------")
-
-    if auth_success and model_available and test_response_success:
-        print("GROQ API CONNECTION SUCCESSFUL")
-    else:
-        print("GROQ API CONNECTION FAILED")
+    print(f"Groq JSON completion passed using {model}.")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

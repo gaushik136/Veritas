@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { ArrowUpRight, BookOpen, CircleHelp, FileSearch, GitFork, Layers3, Quote } from 'lucide-react';
-import { EVIDENCE_ISSUES, EVIDENCE_STATES, RELATIONSHIPS, countBy, sourceUrl } from '../services/reportData.js';
+import { EVIDENCE_ISSUES, EVIDENCE_PROVIDERS, EVIDENCE_STATES, RELATIONSHIPS, countBy, sourceUrl } from '../services/reportData.js';
 import '../styles/evidence.css';
 
-const PROVIDERS = { brave: 'Brave Search', wikipedia: 'Wikipedia' };
 const LANGUAGE = { en: 'English', ta: 'Tamil', hi: 'Hindi' };
 const REPORT_MESSAGES = {
   unavailable: 'A search provider is required to retrieve evidence. The claim verdicts remain uncertain.',
@@ -88,9 +87,9 @@ function Distribution({ items }) {
   );
 }
 
-export default function EvidenceExplorer({ claims, report }) {
+export default function EvidenceExplorer({ claims, report, initialClaimIndex }) {
   const firstAvailable = claims.findIndex(claim => claim.evidenceItems.length > 0);
-  const [claimIndex, selectClaim] = useState(Math.max(firstAvailable, 0));
+  const [claimIndex, selectClaim] = useState(initialClaimIndex ?? Math.max(firstAvailable, 0));
   const [sourceId, selectSource] = useState(null);
   const claim = claims[claimIndex];
   const selected = claim?.evidenceItems.find(item => item.id === sourceId) || claim?.evidenceItems[0];
@@ -101,7 +100,7 @@ export default function EvidenceExplorer({ claims, report }) {
       <header className="evidence-explorer__header">
         <span className="frost-icon"><GitFork size={22} /></span>
         <div><h2>Evidence Explorer</h2>
-          <p>{report.provider ? PROVIDERS[report.provider] : 'Search unavailable'} · {report.retrieved_sources} distinct source URLs</p>
+          <p>{EVIDENCE_PROVIDERS[report.provider] || 'Search unavailable'} · {report.retrieved_sources} distinct source URLs</p>
         </div>
       </header>
       {(REPORT_MESSAGES[report.status] || issues.length > 0) && (

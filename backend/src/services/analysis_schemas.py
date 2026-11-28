@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, Field
 from src.services.evidence_schemas import EvidenceItem, EvidenceReport, EvidenceStatus
@@ -10,7 +11,7 @@ from src.services.evidence_schemas import EvidenceItem, EvidenceReport, Evidence
 
 class Claim(BaseModel):
     text: str
-    verdict: str  # "supported" | "refuted" | "unverified"
+    verdict: str  # "supported" | "refuted" | "fake" | "unverified"
     confidence: float = Field(default=0.8, ge=0.0, le=1.0)
     explanation: str = ""
     why_fake: str = ""
@@ -28,6 +29,14 @@ class Source(BaseModel):
     relevance: str = ""
 
 
+class TanglishNormalization(BaseModel):
+    detected_language: Literal["tanglish"] = "tanglish"
+    original_text: str
+    normalized_text: str | None
+    confidence: float = Field(ge=0, le=1, description="Estimated model confidence, not a calibrated probability.")
+    needs_clarification: bool
+
+
 class ClaimAnalysisResult(BaseModel):
     claims: list[Claim] = Field(default_factory=list)
     sources: list[Source] = Field(default_factory=list)
@@ -39,6 +48,7 @@ class ClaimAnalysisResult(BaseModel):
     analysis_time_ms: int = 0
     evidence_report: EvidenceReport | None = None
     credibility_score_available: bool | None = None
+    tanglish: TanglishNormalization | None = None
 
 
 class AnalysisServiceError(Exception):

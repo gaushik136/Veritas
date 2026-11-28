@@ -13,7 +13,7 @@ cd backend
 py -m venv .venv
 .venv\Scripts\activate        # Windows
 pip install -r requirements.txt
-# Edit .env — set your LLM_API_KEY
+# Edit .env and set GROQ_API_KEY
 py start.py
 ```
 
@@ -111,9 +111,15 @@ Clients can send raw audio bytes as `application/octet-stream` to `POST /api/v1/
 
 Text, URL, Image and Audio investigations all submit text to the existing analysis endpoint. Groq extracts factual claims in the original language. The configured search provider retrieves passages and attribution for those claims, and Groq assesses each retrieved source separately. Tamil and Hindi searches can also use an English query to broaden coverage.
 
-Set `EVIDENCE_SEARCH_PROVIDER=wikipedia` in `backend/.env` to use Wikimedia without a separate key. Its encyclopedia extracts provide secondary context. Use Brave for broader coverage, including first-hand sources. If retrieval is unconfigured or fails, the report shows the corresponding state and unresolved claims stay uncertain. Search providers receive claim-derived queries, and Groq receives the retrieved passages for assessment.
+Set `EVIDENCE_SEARCH_PROVIDER=wikipedia` in `backend/.env` to use Wikimedia without a separate key. Its encyclopedia extracts are attributed as secondary sources. Use Brave for broader coverage, including first-hand sources. If retrieval is unconfigured or fails, the report shows the corresponding state and unresolved claims stay uncertain. Search providers receive claim-derived queries, and Groq receives the retrieved passages for assessment.
 
-The analysis response retains its existing fields and adds `evidence_report`, `evidence_status`, and `evidence_items`. A decisive verdict requires a strong, directly relevant first-hand passage in a completed review. Conflicting passages leave the claim uncertain. The overall percentage measures the share of claims supported and is available only when every claim has a decisive verdict. Clients should check `credibility_score_available` and `confidence_available` before displaying the legacy numeric fields. Publication dates are included when the provider supplies them. Retrieved passages are saved in the browser with each report.
+The analysis response includes `evidence_report`, `evidence_status`, and `evidence_items`. Direct evidence from qualifying first-hand sources or Wikipedia can support or refute a claim. If a completed review finds no supporting evidence and yields no direct refutation, the verdict is `fake`. Its evidence status is `no_evidence` for an empty search and `no_support` when retrieved passages provide no support. Conflicting evidence, weak support, and incomplete checks leave the claim uncertain. The overall percentage measures the share of claims supported and is available when all claims have been resolved under these rules. Clients should check `credibility_score_available` and `confidence_available` before displaying the legacy numeric fields. Publication dates are included when the provider supplies them. Retrieved passages are saved in the browser with each report.
+
+### Tanglish input
+
+In Text Investigation, choose **Tanglish** under **Input language** for Tamil written using English letters. **Auto Detect** screens for Latin-script Tamil cues and uses Groq to interpret likely Tanglish. **Report Language** controls the report separately and supports English, Tamil, and Hindi. The report and its saved history entry include the original Tanglish text and its English interpretation.
+
+`POST /api/v1/analyze-text` accepts optional `input_lang` values `auto`, `en`, `ta`, `hi`, or `tanglish`. Tanglish responses add a `tanglish` object with `detected_language`, `original_text`, `normalized_text`, estimated `confidence`, and `needs_clarification`. A clarification response uses HTTP 422 and `tanglish_clarification_required`. It includes the original text and any English interpretation available. An English query goes to the existing evidence retriever, with Tamil and Hindi queries available when that search yields no usable passages. Translation supplies the text to check. Retrieved evidence determines the verdict.
 
 ---
 
