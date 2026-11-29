@@ -265,10 +265,13 @@ def create_app(engine_provider=get_default_engine) -> FastAPI:
             return _err("invalid_content_type", "Send a JSON body with a 'url' field.", 415)
         try:
             raw = await _read_limited(request, 32 * 1024)
-            payload = URLExtractionRequest.model_validate_json(raw)
-        except ValueError:
+        except ValueError as exc:
+            if str(exc) == "invalid_content_length":
+                return _err("invalid_content_length", "Invalid request size.", 400)
             return _err("request_too_large", "Request too large.", 413)
-        except Exception:
+        try:
+            payload = URLExtractionRequest.model_validate_json(raw)
+        except ValidationError:
             return _err("invalid_request", "Request must include a valid URL.", 422)
         try:
             result = await run_in_threadpool(extract_article, payload.url)
@@ -341,6 +344,7 @@ def create_app(engine_provider=get_default_engine) -> FastAPI:
     ]
     dist_path = next((p for p in frontend_dist_candidates if p.is_dir()), None)
     if dist_path:
+        dist_path = dist_path.resolve()
         assets_dir = dist_path / "assets"
         if assets_dir.is_dir():
             app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
@@ -349,7 +353,12 @@ def create_app(engine_provider=get_default_engine) -> FastAPI:
         async def serve_spa(full_path: str):
             if full_path.startswith("api/") or full_path in ("health", "ready"):
                 return JSONResponse(status_code=404, content={"error": "not_found"})
-            file_candidate = dist_path / full_path
+            try:
+                file_candidate = (dist_path / full_path).resolve()
+            except (OSError, RuntimeError, ValueError):
+                return JSONResponse(status_code=404, content={"error": "not_found"})
+            if not file_candidate.is_relative_to(dist_path):
+                return JSONResponse(status_code=404, content={"error": "not_found"})
             if file_candidate.is_file():
                 return FileResponse(file_candidate)
             return FileResponse(dist_path / "index.html")

@@ -204,7 +204,7 @@ export default function AudioInvestigationPage() {
         language,
         output_lang: language,
         gemini: analysis,
-      }, { requirePersistence: true });
+      });
       addToast('Audio investigation complete', 'success');
       navigate(`/results/${id}`);
     });

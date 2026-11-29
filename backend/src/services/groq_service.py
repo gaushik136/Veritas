@@ -52,7 +52,8 @@ def groq_retry_delay(error: AnalysisServiceError) -> float:
         return 35.0
 
 
-def _complete(client, sdk, model: str, instruction: str, value, token_limit: int) -> tuple[dict, int]:
+def _complete(client, sdk, model: str, instruction: str, value, token_limit: int, *, reasoning_effort=None) -> tuple[dict, int]:
+    options = {"reasoning_effort": reasoning_effort} if reasoning_effort else {}
     try:
         response = client.chat.completions.create(
             model=model, messages=[
@@ -60,6 +61,7 @@ def _complete(client, sdk, model: str, instruction: str, value, token_limit: int
                 {"role": "user", "content": json.dumps(value, ensure_ascii=False)},
             ],
             temperature=0.1, max_tokens=token_limit, response_format={"type": "json_object"},
+                **options,
         )
     except (sdk.AuthenticationError, sdk.PermissionDeniedError) as error:
         raise AnalysisServiceError("api_key_invalid", "Groq API key is invalid or unauthorized.", 503) from error
@@ -146,7 +148,10 @@ Return JSON only in the form:
 
 
 @contextmanager
-def groq_completions(*, min_interval: float = 0, rate_limit_retries: int = 0):
+def groq_completions(
+    *, min_interval: float = 0, rate_limit_retries: int = 0,
+    rate_limit_wait_budget: float | None = None, use_qwen_instruct: bool = False,
+):
     """Share the configured Groq model, client lifecycle, and error handling."""
     api_key, model = _credentials()
     try:
@@ -160,20 +165,33 @@ def groq_completions(*, min_interval: float = 0, rate_limit_retries: int = 0):
         raise AnalysisServiceError("groq_init_error", "Could not initialize the Groq client.", 503) from error
     try:
         next_start = 0.0
+        retry_at = 0.0
+        last_rate_limit = None
+        reasoning_effort = "none" if use_qwen_instruct and model == GROQ_DEFAULT_MODEL else None
 
         def complete(instruction: str, value: dict, token_limit: int) -> tuple[dict, int]:
-            nonlocal next_start
+            nonlocal next_start, retry_at, last_rate_limit, rate_limit_wait_budget
             if not (min_interval or rate_limit_retries):
-                return _complete(client, groq, model, instruction, value, token_limit)
+                return _complete(client, groq, model, instruction, value, token_limit, reasoning_effort=reasoning_effort)
             for attempt in range(rate_limit_retries + 1):
-                time.sleep(max(0, next_start - time.monotonic()))
+                now = time.monotonic()
+                wait = max(0.0, retry_at - now)
+                if rate_limit_wait_budget is not None and last_rate_limit is not None:
+                    if wait > rate_limit_wait_budget:
+                        raise last_rate_limit
+                    rate_limit_wait_budget -= wait
+                time.sleep(max(wait, next_start - now))
+                last_rate_limit = None
                 next_start = time.monotonic() + min_interval
                 try:
-                    return _complete(client, groq, model, instruction, value, token_limit)
+                    return _complete(client, groq, model, instruction, value, token_limit, reasoning_effort=reasoning_effort)
                 except AnalysisServiceError as error:
-                    if error.code != "rate_limited" or attempt == rate_limit_retries:
+                    if error.code != "rate_limited":
                         raise
-                    next_start = max(next_start, time.monotonic() + groq_retry_delay(error))
+                    last_rate_limit = error
+                    retry_at = time.monotonic() + groq_retry_delay(error)
+                    if attempt == rate_limit_retries:
+                        raise
 
         yield complete, model
     finally:

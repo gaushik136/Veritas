@@ -83,6 +83,21 @@ def test_extract_url_invalid_scheme():
     assert "error" in data
 
 
+@pytest.mark.parametrize("body", ["{}", '{"url": ""}', "invalid JSON"])
+def test_extract_url_invalid_request(body):
+    response = TestClient(create_app()).post(
+        "/api/v1/extract-url", content=body, headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_request"
+
+
+def test_extract_url_request_too_large():
+    response = TestClient(create_app()).post("/api/v1/extract-url", json={"url": "x" * (32 * 1024)})
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "request_too_large"
+
+
 def test_extract_url_private_ip():
     app = create_app()
     client = TestClient(app)

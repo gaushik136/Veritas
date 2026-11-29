@@ -61,6 +61,7 @@ def api(monkeypatch):
                     "proposition": proposition("negative" if text == NEGATION else "affirmative",
                                                "launched" if text == ACTION else "landed"),
                     "explanation": "Direct semantic comparison.",
+                    "english_query": {TAMIL: "Chandrayaan Tamil wording", HINDI: "Chandrayaan Hindi wording"}.get(text),
                     "drift": [{"slot": slot, "explanation": "The assertion changed."}] if slot else [],
                 })
             return {"comparisons": rows}, 0
@@ -126,6 +127,22 @@ def test_independent_checks_and_canonical_evidence_alignment(api):
     ]
     assert NEGATION in judged_claims and ACTION in judged_claims
     assert not any(prompt == clasp_service.GENERATION_PROMPT for prompt, _ in calls)
+
+
+def test_secondary_queries_are_derived_for_each_native_variant(api, monkeypatch):
+    searches = []
+    retrieve = evidence_analysis.retrieve
+
+    def tracked(query, language, english_query, provider, key):
+        searches.append((query, language, english_query))
+        return retrieve(query, language, english_query, provider, key)
+
+    monkeypatch.setattr(evidence_analysis, "retrieve", tracked)
+    response = api[0].post("/api/v1/clasp/evaluate", json={"claim": ORIGINAL, "perturbations": []})
+    assert response.status_code == 200
+    assert (TAMIL, "ta", "Chandrayaan Tamil wording") in searches
+    assert (HINDI, "hi", "Chandrayaan Hindi wording") in searches
+    assert (ORIGINAL, "en", "") in searches
 
 
 def test_generation_and_missing_variants_keep_honest_denominators(api):
@@ -216,6 +233,53 @@ def test_provider_throttling_preserves_partial_report(api, monkeypatch):
     assert data["original"]["proposition"]
     assert all(row["issue"] == "semantic_assessment_rate_limited" for row in data["variants"])
     assert data["metrics"]["cross_lingual_semantic_consistency"]["value"] is None
+
+
+def test_invalid_generation_keeps_supplied_translation(api, monkeypatch):
+    underlying = clasp_service.groq_completions
+
+    @contextmanager
+    def malformed_generation(**kwargs):
+        with underlying(**kwargs) as (complete, model):
+            def respond(prompt, payload, max_tokens):
+                if prompt == clasp_service.GENERATION_PROMPT:
+                    return {}, 0
+                return complete(prompt, payload, max_tokens)
+
+            yield respond, model
+
+    monkeypatch.setattr(clasp_service, "groq_completions", malformed_generation)
+    response = api[0].post("/api/v1/clasp/evaluate", json={
+        "claim": ORIGINAL, "translations": {"ta": TAMIL}, "perturbations": [], "include_evidence": False,
+    })
+    assert response.status_code == 200
+    report = response.json()
+    assert [(row["relationship"], row["issue"]) for row in report["variants"]] == [
+        ("equivalent", None), ("ambiguous", "generation_failed"), ("ambiguous", "generation_failed"),
+    ]
+    assert report["metrics"]["cross_lingual_semantic_consistency"]["denominator"] == 1
+
+
+def test_translations_are_judged_before_optional_probes(api, monkeypatch):
+    underlying = clasp_service.groq_completions
+
+    @contextmanager
+    def throttled_after_translations(**kwargs):
+        with underlying(**kwargs) as (complete, model):
+            def respond(prompt, payload, max_tokens):
+                if prompt == clasp_service.GENERATION_PROMPT and payload["requests"][0]["kind"] != "translation":
+                    assert any(called == clasp_service.JUDGE_PROMPT for called, _ in api[1])
+                    raise AnalysisServiceError("rate_limited", "Provider quota exhausted.", 429)
+                return complete(prompt, payload, max_tokens)
+
+            yield respond, model
+
+    monkeypatch.setattr(clasp_service, "groq_completions", throttled_after_translations)
+    response = api[0].post("/api/v1/clasp/evaluate", json={"claim": ORIGINAL, "include_evidence": False})
+    assert response.status_code == 200
+    report = response.json()
+    assert report["metrics"]["cross_lingual_semantic_consistency"]["denominator"] == 3
+    assert {row["issue"] for row in report["variants"] if row["kind"] != "translation"} == {"generation_rate_limited"}
 
 
 @pytest.mark.parametrize(("payload", "status", "error"), [

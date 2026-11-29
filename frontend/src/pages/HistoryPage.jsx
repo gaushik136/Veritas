@@ -53,7 +53,12 @@ export default function HistoryPage() {
   }, [items, query, dateFilter, verdictFilter, typeFilter])
 
   function handleClear() {
-    clearHistory()
+    try {
+      clearHistory()
+    } catch {
+      addToast('This browser could not clear investigation history.', 'error')
+      return
+    }
     setItems([])
     setConfirmClear(false)
     addToast('Investigation history cleared.', 'info')

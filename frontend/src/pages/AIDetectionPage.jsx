@@ -1,5 +1,5 @@
 // AIDetectionPage.jsx — VERITAS AI Detection
-import React, { useState } from 'react';
+import { useState } from 'react';
 import AppShell from '../components/AppShell.jsx';
 import WorkspaceHero, { ScanStatus } from '../components/WorkspaceHero.jsx';
 import { detectAI } from '../services/api.js';

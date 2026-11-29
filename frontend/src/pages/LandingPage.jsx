@@ -121,7 +121,7 @@ export default function LandingPage() {
       let aiDetectionResult = null
       try {
         aiDetectionResult = await detectAI(inputText)
-      } catch (err) {
+      } catch {
         // graceful fallback — uncertain result
         aiDetectionResult = {
           verdict: 'uncertain',

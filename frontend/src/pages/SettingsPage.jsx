@@ -1,5 +1,5 @@
 // SettingsPage.jsx — VERITAS Settings
-import React, { useState } from 'react';
+import { useState } from 'react';
 import AppShell from '../components/AppShell.jsx';
 import LanguageCards from '../components/LanguageCards.jsx';
 import WorkspaceHero from '../components/WorkspaceHero.jsx';

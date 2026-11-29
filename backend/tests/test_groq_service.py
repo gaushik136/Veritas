@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -16,7 +17,7 @@ from main import create_app
 from src.services.lang_utils import detect_language, validate_output_language, language_instruction
 from src.services.analysis_schemas import ClaimAnalysisResult, AnalysisServiceError
 from src.services.groq_service import analyze_news_text as groq_analyze
-from src.services import provider_manager
+from src.services import groq_service, provider_manager
 
 
 # ---------------------------------------------------------------------------
@@ -148,6 +149,36 @@ def test_groq_malformed_json(monkeypatch):
         with pytest.raises(AnalysisServiceError) as exc:
             groq_analyze("Some sample article text.")
     assert exc.value.code == "invalid_response"
+
+
+def test_interactive_rate_limit_wait_is_shared_across_completions(monkeypatch):
+    import groq
+
+    monkeypatch.setenv("GROQ_API_KEY", "fixture-key")
+    monkeypatch.setenv("GROQ_MODEL", groq_service.GROQ_DEFAULT_MODEL)
+    clock = SimpleNamespace(now=100.0)
+
+    def sleep(seconds):
+        clock.now += seconds
+
+    monkeypatch.setattr(groq_service, "time", SimpleNamespace(monotonic=lambda: clock.now, sleep=sleep))
+    client = MagicMock()
+    response = MagicMock(status_code=429, headers={"retry-after": "6"})
+    error = groq.RateLimitError(message="Rate limited", response=response, body=None)
+    client.chat.completions.create.side_effect = [error, _mock_groq_response({}), error]
+    monkeypatch.setattr(groq, "Groq", lambda **kwargs: client)
+
+    with groq_service.groq_completions(
+        rate_limit_retries=1, rate_limit_wait_budget=12, use_qwen_instruct=True,
+    ) as (complete, _):
+        assert complete("first", {}, 100)[0] == {}
+        for stage in ("second", "third"):
+            with pytest.raises(AnalysisServiceError, match="rate limit exceeded"):
+                complete(stage, {}, 100)
+
+    assert clock.now == 107.0
+    assert client.chat.completions.create.call_count == 3
+    assert client.chat.completions.create.call_args.kwargs["reasoning_effort"] == "none"
 
 
 def test_groq_auth_error(monkeypatch):

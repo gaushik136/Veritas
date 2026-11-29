@@ -18,6 +18,7 @@ const METRICS = {
   evidence_alignment_consistency: 'Evidence alignment consistency',
   negation_preservation: 'Negation preservation',
 }
+const EVIDENCE_METRICS = new Set(['meaning_preserving_stability', 'evidence_alignment_consistency'])
 const EVIDENCE_STATES = {
   aligned: 'Shared-source assessments agree',
   drift: 'Shared-source assessments differ',
@@ -33,6 +34,9 @@ const ISSUES = {
   tanglish_clarification_required: 'The Tanglish wording needs clarification.',
   tanglish_input_mismatch: 'The wording was not recognized as Tanglish.',
   semantic_assessment_incomplete: 'The semantic comparison was incomplete.',
+  generation_failed: 'The model could not generate this variant.',
+  semantic_assessment_failed: 'The model could not complete this comparison.',
+  tanglish_invalid_response: 'The model returned an unreadable Tanglish interpretation.',
   generation_rate_limited: 'The model provider rate limit interrupted variant generation.',
   tanglish_rate_limited: 'The model provider rate limit interrupted Tanglish interpretation.',
   semantic_assessment_rate_limited: 'The model provider rate limit interrupted this comparison.',
@@ -50,6 +54,7 @@ function ClaimEvidence({ claim }) {
     <details className="clasp-details">
       <summary>Evidence · {unsupported ? 'unresolved' : readable(evidence.verdict)} · {readable(evidence.evidence_status)}</summary>
       {claim.search_query && <p>Search query · {claim.search_query}</p>}
+      {claim.english_search_query && <p>English search query · {claim.english_search_query}</p>}
       <p>{unsupported ? 'The search and review yielded no supporting passages.' : evidence.explanation}</p>
       {evidence.evidence_issue && <p>Provider issue · {readable(evidence.evidence_issue)}</p>}
       {evidence.evidence_items.map((item) => (
@@ -164,20 +169,33 @@ function ComparisonOverview({ report }) {
 }
 
 function Results({ report }) {
+  const rateLimited = report.issues.some(issue => issue.endsWith('_rate_limited'))
+  const evidenceRateLimited = [report.original, ...report.variants].some(
+    claim => claim.evidence?.evidence_issue?.endsWith('_rate_limited'),
+  )
   return (
     <section className="clasp-results" aria-labelledby="clasp-results">
       <div className="clasp-section-heading">
         <h2 id="clasp-results">Evaluation results</h2>
         <p>{report.model} · Evidence {report.evidence_enabled ? report.evidence_provider || 'provider unavailable' : 'off'}</p>
       </div>
+      {(report.issues.length > 0 || evidenceRateLimited) && (
+        <p className="clasp-status" role="status">
+          Some checks are incomplete.{rateLimited && ' Groq rate-limited some comparisons.'}
+          {evidenceRateLimited && ' A provider rate-limited some evidence checks.'} See the affected claim cards for details.
+        </p>
+      )}
       <div className="clasp-metrics">
         {Object.entries(METRICS).map(([key, label]) => {
           const metric = report.metrics[key]
+          const evidenceOff = EVIDENCE_METRICS.has(key) && !report.evidence_enabled
+          const evidenceUnavailable = EVIDENCE_METRICS.has(key) && report.evidence_enabled && !report.evidence_provider
           return (
             <article className="clasp-panel clasp-metric" key={key}>
               <h3>{label}</h3>
               <strong>{metric.value === null ? '—' : `${(metric.value * 100).toFixed(1).replace(/\.0$/, '')}%`}</strong>
-              <p>{metric.denominator ? `${metric.numerator} of ${metric.denominator} comparable` : 'No comparable pairs'}</p>
+              <p>{evidenceOff ? 'Evidence retrieval is off' : evidenceUnavailable ? 'Evidence provider unavailable' :
+                metric.denominator ? `${metric.numerator} of ${metric.denominator} comparable` : 'No comparable pairs'}</p>
               <p>{metric.eligible - metric.denominator} of {metric.eligible} omitted</p>
             </article>
           )
@@ -280,7 +298,7 @@ export default function ClaspPage() {
           <div className="clasp-form-actions">
             <label className="clasp-evidence-toggle">
               <input type="checkbox" checked={includeEvidence} disabled={running} onChange={(event) => setIncludeEvidence(event.target.checked)} />
-              <span>Retrieve and compare evidence</span>
+              <span>Retrieve and compare evidence (takes longer)</span>
             </label>
             <button className="clasp-submit" type="submit" disabled={running || !claim.trim()}>
               {running ? <LoaderCircle className="clasp-spinner" size={17} /> : <SearchCheck size={17} />}
@@ -288,7 +306,11 @@ export default function ClaspPage() {
             </button>
           </div>
         </form>
-        {running && <p className="clasp-status" role="status">Comparing claim variants{includeEvidence && ' and checking their evidence'}.</p>}
+        {running && <p className="clasp-status" role="status">
+          {includeEvidence
+            ? 'Comparing claim variants and checking their evidence. This can take over a minute.'
+            : 'Comparing claim variants.'}
+        </p>}
         {error && <p className="clasp-status clasp-error" role="alert">{error}</p>}
         {report && <Results report={report} />}
       </div>

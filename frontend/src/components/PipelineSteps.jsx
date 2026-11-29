@@ -25,7 +25,7 @@ const STEP_ICONS = {
 export default function PipelineSteps({ steps }) {
   return (
     <div className="pipeline" role="list" aria-label="Analysis pipeline">
-      {steps.map((step, i) => (
+      {steps.map(step => (
         <div
           key={step.id}
           className={`pipeline-step pipeline-step--${step.status}`}

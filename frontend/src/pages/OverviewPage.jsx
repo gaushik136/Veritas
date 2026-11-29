@@ -10,7 +10,6 @@ import {
   Image as ImageIcon,
   AudioLines,
   History,
-  ScanLine,
 } from 'lucide-react'
 import {
   ResponsiveContainer,

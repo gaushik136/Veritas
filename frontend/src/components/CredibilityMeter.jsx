@@ -16,9 +16,9 @@ export default function CredibilityMeter({ score, size = 120 }) {
   useEffect(() => {
     if (score === null || score === undefined) return
     const target = Math.round(score * 100)
-    let start = 0
     const duration = 1200
     const startTime = performance.now()
+    let frame
 
     function animate(now) {
       const elapsed = now - startTime
@@ -26,10 +26,11 @@ export default function CredibilityMeter({ score, size = 120 }) {
       // Ease out cubic
       const eased = 1 - Math.pow(1 - progress, 3)
       setDisplayed(Math.round(eased * target))
-      if (progress < 1) requestAnimationFrame(animate)
+      if (progress < 1) frame = requestAnimationFrame(animate)
     }
 
-    requestAnimationFrame(animate)
+    frame = requestAnimationFrame(animate)
+    return () => cancelAnimationFrame(frame)
   }, [score])
 
   if (score === null || score === undefined) {

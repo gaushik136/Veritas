@@ -154,5 +154,8 @@ If models are absent, the API reports `model_unavailable` (not fake results).
 
 ```bash
 cd backend
+.venv\Scripts\python.exe -m pip install pytest
 .venv\Scripts\python.exe -m pytest tests/ -v
 ```
+
+Run the Groq integration tests with `-m live`. Set `RUN_WIKIPEDIA_LIVE=1` to include the Wikipedia integration tests.

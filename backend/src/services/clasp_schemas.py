@@ -50,13 +50,13 @@ class ClaspRequest(BaseModel):
 class Proposition(BaseModel):
     subject: ClaimText
     predicate: ClaimText
-    object: str | None
     negation: Polarity
-    date: str | None
-    quantity: str | None
-    location: str | None
-    attribution: str | None
-    uncertainty: str | None
+    object: str | None = None
+    date: str | None = None
+    quantity: str | None = None
+    location: str | None = None
+    attribution: str | None = None
+    uncertainty: str | None = None
 
 
 class SemanticDrift(BaseModel):
@@ -70,6 +70,7 @@ class ClaimView(BaseModel):
     script: Script
     normalized_text: str | None = None
     search_query: str | None = None
+    english_search_query: str | None = None
     proposition: Proposition | None = None
     evidence: Claim | None = None
     issue: str | None = None

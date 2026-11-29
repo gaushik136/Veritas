@@ -22,7 +22,6 @@ export default function AnalysisGraphs({ gemini, aiDetection }) {
   // 2. AI vs Human calculations
   const aiProb = aiDetection?.ai_probability != null ? Math.round(aiDetection.ai_probability * 100) : null
   const humanProb = aiProb !== null ? 100 - aiProb : null
-  const detectionConf = aiDetection?.confidence != null ? Math.round(aiDetection.confidence * 100) : null
 
   // 3. Multi-Metric Process Indices
   const sourceGrounding = Math.min(100, sources.length * 25 + (claims.some(c => c.evidence) ? 25 : 0))

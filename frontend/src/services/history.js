@@ -3,7 +3,7 @@
 const KEY = 'veritas:history';
 const MAX_ITEMS = 50;
 
-export function saveAnalysis(entry, { requirePersistence = false } = {}) {
+export function saveAnalysis(entry) {
   const history = getHistory();
   const item = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2),
@@ -26,14 +26,15 @@ export function saveAnalysis(entry, { requirePersistence = false } = {}) {
   try {
     localStorage.setItem(KEY, JSON.stringify(updated));
   } catch {
-    if (requirePersistence) throw new Error('This browser could not save the investigation. Check available site storage and try again.');
+    throw new Error('This browser could not save the investigation. Check available site storage and try again.');
   }
   return item.id;
 }
 
 export function getHistory() {
   try {
-    return JSON.parse(localStorage.getItem(KEY) || '[]');
+    const items = JSON.parse(localStorage.getItem(KEY) || '[]');
+    return Array.isArray(items) ? items.filter(item => typeof item?.id === 'string') : [];
   } catch {
     return [];
   }

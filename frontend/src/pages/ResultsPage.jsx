@@ -9,6 +9,7 @@ import WorkspaceHero from '../components/WorkspaceHero.jsx';
 import { ReportClaim, ReportMeter, VerdictDistribution } from '../components/InvestigationResults.jsx';
 import EvidenceExplorer from '../components/EvidenceExplorer.jsx';
 import ReportInsights, { ReportFacts, reportRunDetails } from '../components/ReportInsights.jsx';
+import { useToast } from '../contexts/ToastContext.jsx';
 import { getAnalysis } from '../services/history.js';
 import { formatAudioTime } from '../services/audio.js';
 import { EVIDENCE_STATES, REVIEW_STATES, evidenceScore, normalizeClaim, percentage, sourceUrl, summarizeEvidence } from '../services/reportData.js';
@@ -48,6 +49,7 @@ export default function ResultsPage() {
 
 function InvestigationReport({ entry }) {
   const navigate = useNavigate();
+  const { addToast } = useToast();
   const analysis = entry.gemini || {};
   const tanglish = analysis.tanglish;
   const evidenceReport = analysis.evidence_report;
@@ -92,16 +94,22 @@ function InvestigationReport({ entry }) {
     showSection('sources');
   }
 
-  function handleShare() {
-    if (navigator.share) {
-      navigator.share({ title: 'VERITAS Investigation Report', text: summary || '', url: window.location.href });
-    } else {
-      navigator.clipboard.writeText(window.location.href);
+  async function handleShare() {
+    const text = reportContent();
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'VERITAS Investigation Report', text });
+      } else {
+        await navigator.clipboard.writeText(text);
+        addToast('Report copied to clipboard.', 'success');
+      }
+    } catch (error) {
+      if (error?.name !== 'AbortError') addToast('Could not share the report. You can export it instead.', 'error');
     }
   }
 
-  function handleExport() {
-    const content = [
+  function reportContent() {
+    return [
       '# VERITAS Investigation Report',
       `Date: ${reportDate}`,
       `Input Type: ${inputType}`,
@@ -143,7 +151,10 @@ function InvestigationReport({ entry }) {
         '',
       ].join('\n')),
     ].join('\n');
-    const url = URL.createObjectURL(new Blob([content], { type: 'text/markdown' }));
+  }
+
+  function handleExport() {
+    const url = URL.createObjectURL(new Blob([reportContent()], { type: 'text/markdown' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = `veritas-report-${entry.id}.md`;

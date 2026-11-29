@@ -4,17 +4,23 @@ const BASE = import.meta.env.VITE_API_BASE_URL || '';
 
 async function request(path, options = {}) {
   const url = `${BASE}${path}`;
+  const { headers: customHeaders, ...init } = options;
+  const headers = new Headers(customHeaders);
+  if (typeof init.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
   let res;
   try {
-    res = await fetch(url, {
-      headers: { 'Content-Type': 'application/json', ...options.headers },
-      ...options,
-    });
+    res = await fetch(url, { ...init, headers });
   } catch (err) {
+    if (init.signal?.aborted) throw err;
     throw { code: 'network_error', message: 'Cannot connect to VERITAS backend. Is it running on port 8000?', status: 0 };
   }
 
-  const data = await res.json().catch(() => ({}));
+  const data = await res.json().catch(error => {
+    if (init.signal?.aborted) throw error;
+    return null;
+  });
 
   if (!res.ok) {
     const err = data?.error || {};
@@ -24,6 +30,9 @@ async function request(path, options = {}) {
       status: res.status,
       ...(data?.tanglish ? { tanglish: data.tanglish } : {}),
     };
+  }
+  if (data === null) {
+    throw { code: 'invalid_response', message: 'VERITAS backend returned an unreadable response.', status: res.status };
   }
 
   return data;
@@ -77,19 +86,7 @@ export async function extractUrl(url) {
 export async function extractImage(file) {
   const formData = new FormData();
   formData.append('file', file);
-  const url = `${BASE}/api/v1/extract-image`;
-  let res;
-  try {
-    res = await fetch(url, { method: 'POST', body: formData });
-  } catch (err) {
-    throw { code: 'network_error', message: 'Cannot connect to VERITAS backend.', status: 0 };
-  }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = data?.error || {};
-    throw { code: err.code || 'api_error', message: err.message || `Server error ${res.status}`, status: res.status };
-  }
-  return data;
+  return request('/api/v1/extract-image', { method: 'POST', body: formData });
 }
 
 /** GET /ready — Backend + model readiness */
