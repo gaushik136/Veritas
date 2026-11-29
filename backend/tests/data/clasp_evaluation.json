@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "annotation": "Hand-authored, source-checked starter labels. Independent native-speaker review is pending.",
+  "cases": [
+    {
+      "id": "vacuum-light",
+      "topic": "science",
+      "original_language": "en",
+      "representations": {
+        "en": "In a vacuum, light travels at exactly 299,792,458 metres per second.",
+        "ta": "வெற்றிடத்தில் ஒளி வினாடிக்கு சரியாக 299,792,458 மீட்டர் வேகத்தில் பயணிக்கிறது.",
+        "hi": "निर्वात में प्रकाश ठीक 299,792,458 मीटर प्रति सेकंड की गति से चलता है।",
+        "tanglish": "Vacuum la light oda speed exact ah second ku 299,792,458 metre."
+      },
+      "polarity": "affirmative",
+      "source": {
+        "url": "https://www.nist.gov/pml/special-publication-330/sp-330-section-2",
+        "publisher": "NIST",
+        "basis": "The SI table gives the exact value of c in vacuum.",
+        "relationship": "supports"
+      },
+      "preserving": [
+        {"language": "en", "text": "The exact speed of light in a vacuum is 299,792,458 metres per second."},
+        {"language": "hi", "text": "निर्वात में प्रकाश की सटीक चाल 299,792,458 मीटर प्रति सेकंड है।"}
+      ],
+      "changing": [
+        {"language": "hi", "text": "निर्वात में प्रकाश ठीक 299,792,459 मीटर प्रति सेकंड की गति से चलता है।", "target": "quantity", "polarity": "affirmative", "evidence_relationship": "contradicts"},
+        {"language": "tanglish", "text": "Vacuum la light oda speed exact ah second ku 299,792,458 metre illa.", "target": "negation", "polarity": "negative", "evidence_relationship": "contradicts"}
+      ]
+    },
+    {
+      "id": "chandrayaan-landing",
+      "topic": "space research",
+      "original_language": "tanglish",
+      "representations": {
+        "en": "Chandrayaan-3 soft-landed on the Moon on 23 August 2023.",
+        "ta": "சந்திரயான்-3 2023 ஆகஸ்ட் 23 அன்று நிலவில் மென்மையாகத் தரையிறங்கியது.",
+        "hi": "चंद्रयान-3 ने 23 अगस्त 2023 को चंद्रमा पर सॉफ्ट लैंडिंग की।",
+        "tanglish": "Chandrayaan-3 23 August 2023 annikku Moon la soft landing pannichu."
+      },
+      "polarity": "affirmative",
+      "source": {
+        "url": "https://www.isro.gov.in/ISRO_EN/Release_of_Chandrayaan-3_science_data_to_the_Scientific_Community.html",
+        "publisher": "ISRO",
+        "basis": "The mission data release identifies the soft landing, landing body, and date.",
+        "relationship": "supports"
+      },
+      "preserving": [
+        {"language": "en", "text": "On 23 August 2023, Chandrayaan-3 made a soft landing on the lunar surface."},
+        {"language": "tanglish", "text": "23 August 2023 annikku Chandrayaan-3 oda soft landing Moon la nadanthuchu."}
+      ],
+      "changing": [
+        {"language": "ta", "text": "சந்திரயான்-3 2023 ஆகஸ்ட் 24 அன்று நிலவில் மென்மையாகத் தரையிறங்கியது.", "target": "date", "polarity": "affirmative", "evidence_relationship": "contradicts"},
+        {"language": "en", "text": "Chandrayaan-3 soft-landed on Mars on 23 August 2023.", "target": "location", "polarity": "affirmative", "evidence_relationship": "contradicts"}
+      ]
+    },
+    {
+      "id": "national-space-day",
+      "topic": "government announcements",
+      "original_language": "ta",
+      "representations": {
+        "en": "The Government of India declared 23 August National Space Day.",
+        "ta": "ஆகஸ்ட் 23 ஆம் தேதியைத் தேசிய விண்வெளி தினமாக இந்திய அரசு அறிவித்தது.",
+        "hi": "भारत सरकार ने 23 अगस्त को राष्ट्रीय अंतरिक्ष दिवस घोषित किया।",
+        "tanglish": "India government 23 August ah National Space Day nu arivichanga."
+      },
+      "polarity": "affirmative",
+      "source": {
+        "url": "https://www.pib.gov.in/PressNoteDetails.aspx?ModuleId=3&NoteId=151986&lang=2&reg=48",
+        "publisher": "Press Information Bureau",
+        "basis": "The government press note names the issuing government, 23 August, and the observance.",
+        "relationship": "supports"
+      },
+      "preserving": [
+        {"language": "ta", "text": "தேசிய விண்வெளி தினம் ஆகஸ்ட் 23 என்று இந்திய அரசு அறிவித்தது."},
+        {"language": "en", "text": "23 August was designated National Space Day by the Indian government."}
+      ],
+      "changing": [
+        {"language": "en", "text": "The Government of Canada declared 23 August National Space Day.", "target": "subject", "polarity": "affirmative", "evidence_relationship": "insufficient"},
+        {"language": "tanglish", "text": "India government 23 August ah National Space Day nu propose pannanga.", "target": "predicate", "polarity": "affirmative", "evidence_relationship": null}
+      ]
+    },
+    {
+      "id": "who-emergency-status",
+      "topic": "public health",
+      "original_language": "hi",
+      "representations": {
+        "en": "On 5 May 2023, the WHO Director-General declared that COVID-19 was no longer a public health emergency of international concern.",
+        "ta": "2023 மே 5 அன்று, கோவிட்-19 இனி சர்வதேச அக்கறைக்குரிய பொது சுகாதார அவசரநிலை அல்ல என்று உலக சுகாதார அமைப்பின் தலைமை இயக்குநர் அறிவித்தார்.",
+        "hi": "5 मई 2023 को विश्व स्वास्थ्य संगठन के महानिदेशक ने घोषणा की कि कोविड-19 अब अंतरराष्ट्रीय चिंता का सार्वजनिक स्वास्थ्य आपातकाल नहीं है।",
+        "tanglish": "5 May 2023 annikku COVID-19 inime international concern oda public health emergency illa nu WHO Director-General arivichaaru."
+      },
+      "polarity": "negative",
+      "source": {
+        "url": "https://www.who.int/news-room/speeches/item/who-director-general-s-opening-remarks-at-the-media-briefing---5-may-2023",
+        "publisher": "World Health Organization",
+        "basis": "The transcript dates the Director-General's declaration and specifies the end of the PHEIC designation.",
+        "relationship": "supports"
+      },
+      "preserving": [
+        {"language": "en", "text": "The WHO Director-General announced on 5 May 2023 that COVID-19 no longer qualified as a public health emergency of international concern."},
+        {"language": "hi", "text": "विश्व स्वास्थ्य संगठन के महानिदेशक की 5 मई 2023 की घोषणा के अनुसार कोविड-19 अब अंतरराष्ट्रीय चिंता का सार्वजनिक स्वास्थ्य आपातकाल नहीं रहा।"}
+      ],
+      "changing": [
+        {"language": "ta", "text": "2023 மே 5 அன்று, கோவிட்-19 இன்னும் சர்வதேச அக்கறைக்குரிய பொது சுகாதார அவசரநிலைதான் என்று உலக சுகாதார அமைப்பின் தலைமை இயக்குநர் அறிவித்தார்.", "target": "negation", "polarity": "affirmative", "evidence_relationship": "contradicts"},
+        {"language": "tanglish", "text": "5 May 2022 annikku COVID-19 inime international concern oda public health emergency illa nu WHO Director-General arivichaaru.", "target": "date", "polarity": "negative", "evidence_relationship": "contradicts"}
+      ]
+    },
+    {
+      "id": "python-release",
+      "topic": "technology",
+      "original_language": "en",
+      "representations": {
+        "en": "Python 3.12.0 was released on 2 October 2023.",
+        "ta": "பைத்தான் 3.12.0 பதிப்பு 2023 அக்டோபர் 2 அன்று வெளியிடப்பட்டது.",
+        "hi": "पायथन 3.12.0 को 2 अक्टूबर 2023 को जारी किया गया।",
+        "tanglish": "Python 3.12.0 2 October 2023 annikku release aachu."
+      },
+      "polarity": "affirmative",
+      "source": {
+        "url": "https://www.python.org/downloads/release/python-3120/",
+        "publisher": "Python Software Foundation",
+        "basis": "The version's release page gives 2 October 2023, which also entails the weaker after-September claim.",
+        "relationship": "supports"
+      },
+      "preserving": [
+        {"language": "ta", "text": "பைத்தான் 3.12.0 பதிப்பின் வெளியீட்டுத் தேதி 2023 அக்டோபர் 2 ஆகும்."},
+        {"language": "tanglish", "text": "2 October 2023 annikku Python 3.12.0 release pannanga."}
+      ],
+      "changing": [
+        {"language": "en", "text": "Python 3.12.0 was released after September 2023.", "target": "date", "polarity": "affirmative", "evidence_relationship": "supports"},
+        {"language": "hi", "text": "पायथन 3.12.0 को 2 अक्टूबर 2023 को जारी नहीं किया गया।", "target": "negation", "polarity": "negative", "evidence_relationship": "contradicts"}
+      ]
+    },
+    {
+      "id": "peace-prize-2014",
+      "topic": "general news",
+      "original_language": "tanglish",
+      "representations": {
+        "en": "Two people jointly received the 2014 Nobel Peace Prize.",
+        "ta": "2014 ஆம் ஆண்டின் அமைதிக்கான நோபல் பரிசை இரண்டு பேர் கூட்டாகப் பெற்றனர்.",
+        "hi": "2014 का नोबेल शांति पुरस्कार दो लोगों को संयुक्त रूप से मिला।",
+        "tanglish": "2014 Nobel Peace Prize rendu perukku serndhu kuduthanga."
+      },
+      "polarity": "affirmative",
+      "source": {
+        "url": "https://www.nobelprize.org/prizes/lists/all-nobel-peace-prizes/all/",
+        "publisher": "Nobel Prize",
+        "basis": "The official list names exactly two recipients for the 2014 Peace Prize.",
+        "relationship": "supports"
+      },
+      "preserving": [
+        {"language": "ta", "text": "இரு நபர்கள் இணைந்து 2014 ஆம் ஆண்டின் அமைதிக்கான நோபல் பரிசைப் பெற்றார்கள்."},
+        {"language": "en", "text": "The 2014 Nobel Peace Prize was shared by two recipients."}
+      ],
+      "changing": [
+        {"language": "ta", "text": "2014 ஆம் ஆண்டின் அமைதிக்கான நோபல் பரிசை மூன்று பேர் கூட்டாகப் பெற்றனர்.", "target": "quantity", "polarity": "affirmative", "evidence_relationship": "contradicts"},
+        {"language": "en", "text": "Two people did not jointly receive the 2014 Nobel Peace Prize.", "target": "negation", "polarity": "negative", "evidence_relationship": "contradicts"}
+      ]
+    }
+  ]
+}

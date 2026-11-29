@@ -1,0 +1,185 @@
+.clasp {
+  max-width: 1160px;
+  margin: 0 auto;
+  color: var(--text-primary);
+}
+
+.clasp-intro {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2.5vw, 26px);
+  padding: clamp(21px, 3.2vw, 36px);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--hero-background);
+  margin-bottom: 20px;
+}
+
+.clasp-intro-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: clamp(42px, 6vw, 56px);
+  aspect-ratio: 1;
+  border: 1px solid var(--accent-border);
+  border-radius: 14px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.clasp h2, .clasp h3, .clasp h4, .clasp p { margin: 0; }
+.clasp-intro h2 { font: 750 clamp(1.25rem, 2.8vw, 2rem)/1.18 var(--font-display); }
+.clasp-intro p { margin-top: 7px; max-width: 65ch; color: var(--text-secondary); }
+
+.clasp-panel, .clasp-card {
+  padding: clamp(16px, 2.4vw, 24px);
+  min-width: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.clasp-form-heading, .clasp-form-actions, .clasp-card-header, .clasp-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.clasp-form-heading label[for="clasp-claim"] { font-size: 1.14rem; font-weight: 750; }
+.clasp-form-heading p, .clasp-meta, .clasp-section-heading p {
+  font-size: .86rem;
+  color: var(--text-muted);
+}
+
+.clasp-select { display: flex; align-items: center; gap: 9px; font-size: .83rem; }
+.clasp select, .clasp textarea {
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  color: var(--text-primary);
+  background: var(--bg-input);
+  font: inherit;
+}
+
+.clasp select { padding: 7px 10px; }
+.clasp textarea { width: 100%; resize: vertical; padding: 12px 14px; line-height: 1.5; }
+.clasp textarea::placeholder { color: var(--text-muted); }
+.clasp #clasp-claim { min-height: 118px; margin-top: 12px; }
+.clasp .clasp-count { text-align: right; font-size: .75rem; color: var(--text-muted); }
+.clasp :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.clasp-translations {
+  margin-top: 12px;
+  border-block: 1px solid var(--border-subtle);
+  padding-block: 13px;
+}
+
+.clasp-translations > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.clasp-translations > summary svg { color: var(--accent); }
+.clasp-translations > summary span { color: var(--text-muted); font-size: .78rem; font-weight: 400; }
+.clasp-translations > summary::after { margin-left: auto; content: '+'; color: var(--accent); }
+.clasp-translations[open] > summary::after { content: '−'; }
+.clasp-translations > p { margin: 9px 0 12px; font-size: .85rem; color: var(--text-secondary); }
+.clasp-translations label { display: grid; gap: 6px; font-size: .85rem; }
+.clasp-form-actions { margin-top: 17px; }
+.clasp-evidence-toggle { display: flex; align-items: center; gap: 8px; font-size: .87rem; cursor: pointer; }
+.clasp-evidence-toggle input { width: 16px; height: 16px; accent-color: var(--green); }
+
+.clasp-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 9px 16px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--button-bg);
+  color: var(--button-ink);
+  cursor: pointer;
+  font: 700 .9rem var(--font-display);
+}
+
+.clasp-submit:disabled { opacity: .65; cursor: default; }
+.clasp-submit:hover:not(:disabled) { background: var(--accent-hover); }
+.clasp-spinner { animation: clasp-spin .9s linear infinite; }
+@keyframes clasp-spin { to { transform: rotate(360deg); } }
+.clasp .clasp-status { margin: 14px 0; color: var(--text-secondary); }
+.clasp .clasp-error { padding: 12px; background: var(--danger-soft); color: var(--danger); border-radius: 8px; }
+
+.clasp-results { margin-top: 28px; display: grid; gap: 16px; }
+.clasp-grid, .clasp-metrics, .clasp-overview { display: grid; gap: 12px; }
+.clasp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.clasp-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+.clasp-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.clasp-metric { display: flex; flex-direction: column; gap: 4px; padding: 16px; }
+.clasp-metric h3 { flex: 1; font-size: .85rem; line-height: 1.3; }
+.clasp-metric > strong { color: var(--green); font-size: 1.65rem; font-variant-numeric: tabular-nums; }
+.clasp-metric p { color: var(--text-muted); font-size: .76rem; }
+.clasp-overview h3 { display: flex; align-items: center; gap: 8px; font-size: 1rem; }
+.clasp-overview h3 svg { color: var(--accent); }
+.clasp-graph { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; }
+.clasp-graph-origin {
+  display: grid;
+  text-align: center;
+  padding: 10px 14px;
+  border: 1px solid var(--accent-border);
+  border-radius: 8px;
+  background: var(--accent-wash);
+  font-weight: 750;
+}
+.clasp-graph-origin span { font-size: .75rem; font-weight: 400; color: var(--text-secondary); }
+.clasp-graph-branches { display: grid; gap: 7px; }
+.clasp-graph-branch { display: flex; align-items: center; gap: 7px; }
+.clasp-graph-branch svg { color: var(--text-muted); }
+.clasp-badge { border-radius: 999px; padding: 3px 9px; font-size: .75rem; font-weight: 700; }
+.clasp-badge strong { margin-inline-start: 5px; }
+.clasp-badge.is-equivalent { color: var(--green); background: var(--green-soft); }
+.clasp-badge.is-changed { color: var(--danger); background: var(--danger-soft); }
+.clasp-badge.is-ambiguous { color: var(--amber); background: var(--amber-soft); }
+.clasp-chart-row { margin-top: 12px; }
+.clasp-chart-row > div:first-child { display: flex; flex-wrap: wrap; gap: 4px 8px; justify-content: space-between; font-size: .77rem; }
+.clasp-chart-row > div:first-child span { color: var(--text-muted); }
+.clasp-chart-track { display: flex; height: 7px; margin-top: 5px; border-radius: 999px; overflow: hidden; }
+.clasp-chart-track .is-equivalent { background: var(--green); }
+.clasp-chart-track .is-changed { background: var(--danger); }
+.clasp-chart-track .is-ambiguous { background: var(--amber); }
+
+.clasp-card h4 { font-size: .98rem; }
+.clasp-card { overflow-wrap: anywhere; }
+.clasp .clasp-claim-text { margin: 9px 0; font-size: 1rem; font-weight: 650; line-height: 1.5; }
+.clasp .clasp-explanation { color: var(--text-secondary); margin: 8px 0; font-size: .87rem; }
+.clasp-drift, .clasp-source-list { padding-left: 17px; margin: 8px 0; }
+.clasp-drift { color: var(--danger); font-size: .84rem; }
+.clasp-details { border-top: 1px solid var(--border-subtle); padding-top: 7px; margin-top: 8px; font-size: .82rem; }
+.clasp-details summary { cursor: pointer; color: var(--accent); font-weight: 650; }
+.clasp-details p { margin-top: 6px; color: var(--text-secondary); }
+.clasp-details dl { margin: 7px 0 0; }
+.clasp-details dl div { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 6px; padding-block: 3px; }
+.clasp-details dt { color: var(--text-muted); }
+.clasp-details dd { margin: 0; }
+.clasp-source { border-left: 2px solid var(--accent-border); padding-left: 9px; margin-top: 10px; }
+.clasp-source blockquote { margin: 6px 0; color: var(--text-secondary); }
+.clasp-source-list li span { margin-left: 8px; }
+.clasp-result-group h3 { margin: 0 0 9px; }
+
+@media (max-width: 720px) {
+  .clasp-grid, .clasp-overview { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 420px) {
+  .clasp-form-actions { align-items: stretch; flex-direction: column; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clasp-spinner { animation: none; }
+}

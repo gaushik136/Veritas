@@ -20,6 +20,7 @@ export const TRANSLATIONS = {
   nav_audio: { en: 'Audio Investigation', ta: 'ஒலி விசாரணை', hi: 'ऑडियो जाँच' },
   input_audio: { en: 'Audio', ta: 'ஒலி', hi: 'ऑडियो' },
   nav_ai_detect: { en: 'AI Detection', ta: 'AI கண்டறிதல்', hi: 'AI पहचान' },
+  nav_clasp: { en: 'CLASP Evaluation Lab', ta: 'CLASP மதிப்பீட்டு ஆய்வகம்', hi: 'CLASP मूल्यांकन लैब' },
   nav_history: { en: 'Investigation History', ta: 'விசாரணை வரலாறு', hi: 'जाँच इतिहास' },
   nav_settings: { en: 'Settings', ta: 'அமைப்புகள்', hi: 'सेटिंग्स' },
   nav_sign_out: { en: 'Sign Out', ta: 'வெளியேறு', hi: 'साइन आउट' },

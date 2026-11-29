@@ -1,5 +1,5 @@
 // App.jsx — VERITAS v2 — Full router rewrite
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { LanguageProvider } from './contexts/LanguageContext.jsx';
 import { ThemeProvider } from './contexts/ThemeContext.jsx';
@@ -17,6 +17,8 @@ import AIDetectionPage from './pages/AIDetectionPage.jsx';
 import ResultsPage from './pages/ResultsPage.jsx';
 import HistoryPage from './pages/HistoryPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
+
+const ClaspPage = lazy(() => import('./pages/ClaspPage.jsx'));
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated } = useAuth();
@@ -40,6 +42,13 @@ function AppRoutes() {
       <Route path="/investigate/image" element={<ProtectedRoute><ImageInvestigationPage /></ProtectedRoute>} />
       <Route path="/investigate/audio" element={<ProtectedRoute><AudioInvestigationPage /></ProtectedRoute>} />
       <Route path="/ai-detection" element={<ProtectedRoute><AIDetectionPage /></ProtectedRoute>} />
+      <Route path="/research/clasp" element={
+        <ProtectedRoute>
+          <Suspense fallback={<p role="status">Loading CLASP Evaluation Lab…</p>}>
+            <ClaspPage />
+          </Suspense>
+        </ProtectedRoute>
+      } />
       <Route path="/results/:id" element={<ProtectedRoute><ResultsPage /></ProtectedRoute>} />
       <Route path="/history" element={<ProtectedRoute><HistoryPage /></ProtectedRoute>} />
       <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />

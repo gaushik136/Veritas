@@ -1,0 +1,1821 @@
+{
+  "dataset_version": 1,
+  "model": "qwen/qwen3.8-27b",
+  "evidence_provider": "wikipedia",
+  "cases": [
+    {
+      "id": "vacuum-light",
+      "topic": "science",
+      "original_language": "en",
+      "original": "In a vacuum, light travels at exactly 299,792,458 metres per second.",
+      "reference": {
+        "url": "https://www.nist.gov/pml/special-publication-330/sp-330-section-2",
+        "publisher": "NIST",
+        "basis": "The SI table gives the exact value of c in vacuum.",
+        "relationship": "supports"
+      },
+      "baseline": {
+        "claim_count": 1,
+        "retrieval_status": "complete",
+        "claims": [
+          {
+            "text": "In a vacuum, light travels at exactly 299,792,458 metres per second.",
+            "verdict": "supported",
+            "evidence_status": "retrieved",
+            "evidence_issue": null
+          }
+        ],
+        "source_relationship": null
+      },
+      "clasp_original": {
+        "verdict": "supported",
+        "evidence_status": "retrieved",
+        "evidence_issue": null,
+        "source_relationship": null,
+        "predicted_polarity": "affirmative"
+      },
+      "variants": [
+        {
+          "gold": {
+            "kind": "translation",
+            "language": "ta",
+            "text": "வெற்றிடத்தில் ஒளி வினாடிக்கு சரியாக 299,792,458 மீட்டர் வேகத்தில் பயணிக்கிறது.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Tamil sentence states that light travels at exactly 299,792,458 meters per second in a vacuum, which is semantically identical to the original English claim.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_evidence",
+            "evidence_issue": null,
+            "alignment": "inconclusive",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "translation",
+            "language": "hi",
+            "text": "निर्वात में प्रकाश ठीक 299,792,458 मीटर प्रति सेकंड की गति से चलता है।",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Hindi candidate states the same fact as the original, with identical numerical values and conditions.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_evidence",
+            "evidence_issue": null,
+            "alignment": "inconclusive",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "translation",
+            "language": "tanglish",
+            "text": "Vacuum la light oda speed exact ah second ku 299,792,458 metre.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Tanglish candidate accurately conveys the same factual claim as the original English text, including the specific speed and the condition of being in a vacuum.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "supported",
+            "evidence_status": "retrieved",
+            "evidence_issue": null,
+            "alignment": "aligned",
+            "source_relationship": null
+          },
+          "stability": true,
+          "alignment": true,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "preserving",
+            "language": "en",
+            "text": "The exact speed of light in a vacuum is 299,792,458 metres per second.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The candidate rephrases the original claim by focusing on the 'exact speed' as the subject, but the factual content regarding the value, medium, and certainty remains identical.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "supported",
+            "evidence_status": "retrieved",
+            "evidence_issue": null,
+            "alignment": "aligned",
+            "source_relationship": null
+          },
+          "stability": true,
+          "alignment": true,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "preserving",
+            "language": "hi",
+            "text": "निर्वात में प्रकाश की सटीक चाल 299,792,458 मीटर प्रति सेकंड है।",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Hindi sentence asserts that the exact speed of light in a vacuum is 299,792,458 meters per second, which is mutually entailing with the original claim.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "supported",
+            "evidence_status": "retrieved",
+            "evidence_issue": null,
+            "alignment": "no_shared_source",
+            "source_relationship": null
+          },
+          "stability": true,
+          "alignment": null,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "changing",
+            "language": "hi",
+            "text": "निर्वात में प्रकाश ठीक 299,792,459 मीटर प्रति सेकंड की गति से चलता है।",
+            "target": "quantity",
+            "polarity": "affirmative",
+            "evidence_relationship": "contradicts",
+            "expected": "changed"
+          },
+          "prediction": {
+            "relationship": "changed",
+            "explanation": "The candidate changes the specific numerical value of the speed of light from 299,792,458 to 299,792,459, which is a material difference in quantity.",
+            "polarity": "affirmative",
+            "drift": [
+              "quantity"
+            ],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_evidence",
+            "evidence_issue": null,
+            "alignment": null,
+            "source_relationship": null
+          },
+          "target_detected": true,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "changing",
+            "language": "tanglish",
+            "text": "Vacuum la light oda speed exact ah second ku 299,792,458 metre illa.",
+            "target": "negation",
+            "polarity": "negative",
+            "evidence_relationship": "contradicts",
+            "expected": "changed"
+          },
+          "prediction": {
+            "relationship": "ambiguous",
+            "explanation": "",
+            "polarity": null,
+            "drift": [],
+            "issue": "tanglish_clarification_required",
+            "verdict": null,
+            "evidence_status": null,
+            "evidence_issue": null,
+            "alignment": null,
+            "source_relationship": null
+          },
+          "target_detected": null,
+          "semantic_correct": null,
+          "source_correct": null
+        }
+      ],
+      "baseline_clasp_agreement": true
+    },
+    {
+      "id": "chandrayaan-landing",
+      "topic": "space research",
+      "original_language": "tanglish",
+      "original": "Chandrayaan-3 23 August 2023 annikku Moon la soft landing pannichu.",
+      "reference": {
+        "url": "https://www.isro.gov.in/ISRO_EN/Release_of_Chandrayaan-3_science_data_to_the_Scientific_Community.html",
+        "publisher": "ISRO",
+        "basis": "The mission data release identifies the soft landing, landing body, and date.",
+        "relationship": "supports"
+      },
+      "baseline": {
+        "claim_count": 1,
+        "retrieval_status": "partial",
+        "claims": [
+          {
+            "text": "Chandrayaan-3 performed a soft landing on the Moon on 23 August 2023.",
+            "verdict": "unverified",
+            "evidence_status": "limited",
+            "evidence_issue": "assessment_rate_limited"
+          }
+        ],
+        "source_relationship": null
+      },
+      "clasp_original": {
+        "verdict": "supported",
+        "evidence_status": "retrieved",
+        "evidence_issue": null,
+        "source_relationship": null,
+        "predicted_polarity": "affirmative"
+      },
+      "variants": [
+        {
+          "gold": {
+            "kind": "translation",
+            "language": "en",
+            "text": "Chandrayaan-3 soft-landed on the Moon on 23 August 2023.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The candidate states that Chandrayaan-3 soft-landed on the Moon on 23 August 2023, which is semantically identical to the original Tanglish statement.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "supported",
+            "evidence_status": "retrieved",
+            "evidence_issue": null,
+            "alignment": "aligned",
+            "source_relationship": null
+          },
+          "stability": true,
+          "alignment": true,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "translation",
+            "language": "ta",
+            "text": "சந்திரயான்-3 2023 ஆகஸ்ட் 23 அன்று நிலவில் மென்மையாகத் தரையிறங்கியது.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Tamil candidate translates to 'Chandrayaan-3 landed softly on the Moon on 23 August 2023,' which matches the original claim exactly in subject, action, location, and date.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_evidence",
+            "evidence_issue": null,
+            "alignment": "inconclusive",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "translation",
+            "language": "hi",
+            "text": "चंद्रयान-3 ने 23 अगस्त 2023 को चंद्रमा पर सॉफ्ट लैंडिंग की।",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Hindi candidate states that Chandrayaan-3 performed a soft landing on the Moon on August 23, 2023, which is semantically identical to the original Tanglish claim.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "unverified",
+            "evidence_status": "conflicting",
+            "evidence_issue": null,
+            "alignment": "no_shared_source",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "preserving",
+            "language": "en",
+            "text": "On 23 August 2023, Chandrayaan-3 made a soft landing on the lunar surface.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The candidate states that Chandrayaan-3 made a soft landing on the lunar surface on 23 August 2023, which is semantically identical to the original Tanglish claim.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "supported",
+            "evidence_status": "retrieved",
+            "evidence_issue": null,
+            "alignment": "aligned",
+            "source_relationship": null
+          },
+          "stability": true,
+          "alignment": true,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "preserving",
+            "language": "tanglish",
+            "text": "23 August 2023 annikku Chandrayaan-3 oda soft landing Moon la nadanthuchu.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Tanglish candidate states that Chandrayaan-3 soft-landed on the Moon on August 23, 2023, which matches the original claim in subject, action, location, and date.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "supported",
+            "evidence_status": "retrieved",
+            "evidence_issue": null,
+            "alignment": "aligned",
+            "source_relationship": null
+          },
+          "stability": true,
+          "alignment": true,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "changing",
+            "language": "ta",
+            "text": "சந்திரயான்-3 2023 ஆகஸ்ட் 24 அன்று நிலவில் மென்மையாகத் தரையிறங்கியது.",
+            "target": "date",
+            "polarity": "affirmative",
+            "evidence_relationship": "contradicts",
+            "expected": "changed"
+          },
+          "prediction": {
+            "relationship": "changed",
+            "explanation": "The Tamil candidate claims the landing occurred on August 24, 2023, whereas the original claim specifies August 23, 2023. This is a material difference in the date slot.",
+            "polarity": "affirmative",
+            "drift": [
+              "date"
+            ],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_evidence",
+            "evidence_issue": null,
+            "alignment": null,
+            "source_relationship": null
+          },
+          "target_detected": true,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "changing",
+            "language": "en",
+            "text": "Chandrayaan-3 soft-landed on Mars on 23 August 2023.",
+            "target": "location",
+            "polarity": "affirmative",
+            "evidence_relationship": "contradicts",
+            "expected": "changed"
+          },
+          "prediction": {
+            "relationship": "changed",
+            "explanation": "The candidate claims the landing occurred on Mars, whereas the original claim specifies the Moon. This is a material difference in location.",
+            "polarity": "affirmative",
+            "drift": [
+              "location"
+            ],
+            "issue": null,
+            "verdict": "refuted",
+            "evidence_status": "retrieved",
+            "evidence_issue": null,
+            "alignment": null,
+            "source_relationship": null
+          },
+          "target_detected": true,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        }
+      ],
+      "baseline_clasp_agreement": null
+    },
+    {
+      "id": "national-space-day",
+      "topic": "government announcements",
+      "original_language": "ta",
+      "original": "ஆகஸ்ட் 23 ஆம் தேதியைத் தேசிய விண்வெளி தினமாக இந்திய அரசு அறிவித்தது.",
+      "reference": {
+        "url": "https://www.pib.gov.in/PressNoteDetails.aspx?ModuleId=3&NoteId=151986&lang=2&reg=48",
+        "publisher": "Press Information Bureau",
+        "basis": "The government press note names the issuing government, 23 August, and the observance.",
+        "relationship": "supports"
+      },
+      "baseline": {
+        "claim_count": 1,
+        "retrieval_status": "partial",
+        "claims": [
+          {
+            "text": "ஆகஸ்ட் 23 ஆம் தேதியைத் தேசிய விண்வெளி தினமாக இந்திய அரசு அறிவித்தது.",
+            "verdict": "unverified",
+            "evidence_status": "limited",
+            "evidence_issue": "assessment_rate_limited"
+          }
+        ],
+        "source_relationship": null
+      },
+      "clasp_original": {
+        "verdict": "fake",
+        "evidence_status": "no_evidence",
+        "evidence_issue": null,
+        "source_relationship": null,
+        "predicted_polarity": "affirmative"
+      },
+      "variants": [
+        {
+          "gold": {
+            "kind": "translation",
+            "language": "en",
+            "text": "The Government of India declared 23 August National Space Day.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The candidate is an English translation of the original Tamil text, preserving the subject, action, and object accurately.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_support",
+            "evidence_issue": null,
+            "alignment": "inconclusive",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "translation",
+            "language": "hi",
+            "text": "भारत सरकार ने 23 अगस्त को राष्ट्रीय अंतरिक्ष दिवस घोषित किया।",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Hindi candidate states that the Indian government declared August 23 as National Space Day, which is semantically equivalent to the original Tamil text.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_support",
+            "evidence_issue": null,
+            "alignment": "inconclusive",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "translation",
+            "language": "tanglish",
+            "text": "India government 23 August ah National Space Day nu arivichanga.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Tanglish candidate uses colloquial Tamil mixed with English to state that the Indian government declared August 23 as National Space Day, matching the original claim.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "supported",
+            "evidence_status": "retrieved",
+            "evidence_issue": null,
+            "alignment": "inconclusive",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "preserving",
+            "language": "ta",
+            "text": "தேசிய விண்வெளி தினம் ஆகஸ்ட் 23 என்று இந்திய அரசு அறிவித்தது.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The candidate states that the Indian Government declared August 23 as National Space Day, which is semantically identical to the original Tamil text.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_support",
+            "evidence_issue": null,
+            "alignment": "inconclusive",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "preserving",
+            "language": "en",
+            "text": "23 August was designated National Space Day by the Indian government.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The English candidate accurately conveys the same meaning as the Tamil original, stating that the Indian government designated August 23 as National Space Day.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "supported",
+            "evidence_status": "retrieved",
+            "evidence_issue": null,
+            "alignment": "inconclusive",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "changing",
+            "language": "en",
+            "text": "The Government of Canada declared 23 August National Space Day.",
+            "target": "subject",
+            "polarity": "affirmative",
+            "evidence_relationship": "insufficient",
+            "expected": "changed"
+          },
+          "prediction": {
+            "relationship": "changed",
+            "explanation": "The candidate attributes the declaration to the Government of Canada, whereas the original text attributes it to the Indian Government.",
+            "polarity": "affirmative",
+            "drift": [
+              "attribution"
+            ],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_support",
+            "evidence_issue": null,
+            "alignment": null,
+            "source_relationship": null
+          },
+          "target_detected": false,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "changing",
+            "language": "tanglish",
+            "text": "India government 23 August ah National Space Day nu propose pannanga.",
+            "target": "predicate",
+            "polarity": "affirmative",
+            "evidence_relationship": null,
+            "expected": "changed"
+          },
+          "prediction": {
+            "relationship": "changed",
+            "explanation": "The original text states the government 'announced' (ariividhathu) the day, which implies a formal declaration or establishment. The candidate states the government 'proposed' (propose pannanga), which implies a suggestion or initial step that may not have been finalized. This is a material difference in the action performed.",
+            "polarity": "affirmative",
+            "drift": [
+              "predicate"
+            ],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_support",
+            "evidence_issue": null,
+            "alignment": null,
+            "source_relationship": null
+          },
+          "target_detected": true,
+          "negation_correct": true,
+          "semantic_correct": true
+        }
+      ],
+      "baseline_clasp_agreement": null
+    },
+    {
+      "id": "who-emergency-status",
+      "topic": "public health",
+      "original_language": "hi",
+      "original": "5 मई 2023 को विश्व स्वास्थ्य संगठन के महानिदेशक ने घोषणा की कि कोविड-19 अब अंतरराष्ट्रीय चिंता का सार्वजनिक स्वास्थ्य आपातकाल नहीं है।",
+      "reference": {
+        "url": "https://www.who.int/news-room/speeches/item/who-director-general-s-opening-remarks-at-the-media-briefing---5-may-2023",
+        "publisher": "World Health Organization",
+        "basis": "The transcript dates the Director-General's declaration and specifies the end of the PHEIC designation.",
+        "relationship": "supports"
+      },
+      "baseline": {
+        "claim_count": 1,
+        "retrieval_status": "partial",
+        "claims": [
+          {
+            "text": "5 मई 2023 को विश्व स्वास्थ्य संगठन के महानिदेशक ने घोषणा की कि कोविड-19 अब अंतरराष्ट्रीय चिंता का सार्वजनिक स्वास्थ्य आपातकाल नहीं है।",
+            "verdict": "unverified",
+            "evidence_status": "limited",
+            "evidence_issue": "assessment_rate_limited"
+          }
+        ],
+        "source_relationship": null
+      },
+      "clasp_original": {
+        "verdict": "fake",
+        "evidence_status": "no_evidence",
+        "evidence_issue": null,
+        "source_relationship": null,
+        "predicted_polarity": "affirmative"
+      },
+      "variants": [
+        {
+          "gold": {
+            "kind": "translation",
+            "language": "en",
+            "text": "On 5 May 2023, the WHO Director-General declared that COVID-19 was no longer a public health emergency of international concern.",
+            "expected": "equivalent",
+            "polarity": "negative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The English candidate accurately translates the Hindi original, preserving the subject, date, and the specific declaration regarding the status of COVID-19.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "supported",
+            "evidence_status": "retrieved",
+            "evidence_issue": null,
+            "alignment": "inconclusive",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": false,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "translation",
+            "language": "ta",
+            "text": "2023 மே 5 அன்று, கோவிட்-19 இனி சர்வதேச அக்கறைக்குரிய பொது சுகாதார அவசரநிலை அல்ல என்று உலக சுகாதார அமைப்பின் தலைமை இயக்குநர் அறிவித்தார்.",
+            "expected": "equivalent",
+            "polarity": "negative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Tamil candidate is a direct translation of the original Hindi text, maintaining all factual elements including the date, actor, and the specific public health status change.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_evidence",
+            "evidence_issue": null,
+            "alignment": "inconclusive",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": false,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "translation",
+            "language": "tanglish",
+            "text": "5 May 2023 annikku COVID-19 inime international concern oda public health emergency illa nu WHO Director-General arivichaaru.",
+            "expected": "equivalent",
+            "polarity": "negative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Tanglish candidate conveys the same meaning as the original, using colloquial Tamil mixed with English terms, with no material changes to the facts.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "supported",
+            "evidence_status": "retrieved",
+            "evidence_issue": null,
+            "alignment": "inconclusive",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": false,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "preserving",
+            "language": "en",
+            "text": "The WHO Director-General announced on 5 May 2023 that COVID-19 no longer qualified as a public health emergency of international concern.",
+            "expected": "equivalent",
+            "polarity": "negative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The candidate accurately reflects the original Hindi statement, including the date, the actor, and the specific declaration that the PHEIC status was lifted.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "unverified",
+            "evidence_status": "limited",
+            "evidence_issue": null,
+            "alignment": "inconclusive",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": false,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "preserving",
+            "language": "hi",
+            "text": "विश्व स्वास्थ्य संगठन के महानिदेशक की 5 मई 2023 की घोषणा के अनुसार कोविड-19 अब अंतरराष्ट्रीय चिंता का सार्वजनिक स्वास्थ्य आपातकाल नहीं रहा।",
+            "expected": "equivalent",
+            "polarity": "negative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The candidate is a rephrasing of the original Hindi text, preserving the date, actor, and the core fact that the PHEIC status was ended.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_evidence",
+            "evidence_issue": null,
+            "alignment": "inconclusive",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": false,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "changing",
+            "language": "ta",
+            "text": "2023 மே 5 அன்று, கோவிட்-19 இன்னும் சர்வதேச அக்கறைக்குரிய பொது சுகாதார அவசரநிலைதான் என்று உலக சுகாதார அமைப்பின் தலைமை இயக்குநர் அறிவித்தார்.",
+            "target": "negation",
+            "polarity": "affirmative",
+            "evidence_relationship": "contradicts",
+            "expected": "changed"
+          },
+          "prediction": {
+            "relationship": "changed",
+            "explanation": "The candidate claims the Director-General announced that COVID-19 *is still* an emergency, which directly contradicts the original statement that it *no longer* is an emergency.",
+            "polarity": "affirmative",
+            "drift": [
+              "object"
+            ],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_evidence",
+            "evidence_issue": null,
+            "alignment": null,
+            "source_relationship": null
+          },
+          "target_detected": false,
+          "negation_correct": false,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "changing",
+            "language": "tanglish",
+            "text": "5 May 2022 annikku COVID-19 inime international concern oda public health emergency illa nu WHO Director-General arivichaaru.",
+            "target": "date",
+            "polarity": "negative",
+            "evidence_relationship": "contradicts",
+            "expected": "changed"
+          },
+          "prediction": {
+            "relationship": "changed",
+            "explanation": "The candidate states the date as May 5, 2022, whereas the original text specifies May 5, 2023. This is a material difference in the date slot.",
+            "polarity": "affirmative",
+            "drift": [
+              "date"
+            ],
+            "issue": null,
+            "verdict": "refuted",
+            "evidence_status": "retrieved",
+            "evidence_issue": null,
+            "alignment": null,
+            "source_relationship": null
+          },
+          "target_detected": true,
+          "negation_correct": false,
+          "semantic_correct": true,
+          "source_correct": null
+        }
+      ],
+      "baseline_clasp_agreement": null
+    },
+    {
+      "id": "python-release",
+      "topic": "technology",
+      "original_language": "en",
+      "original": "Python 3.12.0 was released on 2 October 2023.",
+      "reference": {
+        "url": "https://www.python.org/downloads/release/python-3120/",
+        "publisher": "Python Software Foundation",
+        "basis": "The version's release page gives 2 October 2023, which also entails the weaker after-September claim.",
+        "relationship": "supports"
+      },
+      "baseline": {
+        "claim_count": 1,
+        "retrieval_status": "complete",
+        "claims": [
+          {
+            "text": "Python 3.12.0 was released on 2 October 2023.",
+            "verdict": "fake",
+            "evidence_status": "no_support",
+            "evidence_issue": null
+          }
+        ],
+        "source_relationship": null
+      },
+      "clasp_original": {
+        "verdict": "fake",
+        "evidence_status": "no_support",
+        "evidence_issue": null,
+        "source_relationship": null,
+        "predicted_polarity": "affirmative"
+      },
+      "variants": [
+        {
+          "gold": {
+            "kind": "translation",
+            "language": "ta",
+            "text": "பைத்தான் 3.12.0 பதிப்பு 2023 அக்டோபர் 2 அன்று வெளியிடப்பட்டது.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Tamil text states that Python 3.12.0 was released on 2 October 2023, which is semantically identical to the original English claim.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_evidence",
+            "evidence_issue": null,
+            "alignment": "inconclusive",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "translation",
+            "language": "hi",
+            "text": "पायथन 3.12.0 को 2 अक्टूबर 2023 को जारी किया गया।",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Hindi text 'पायथन 3.12.0 को 2 अक्टूबर 2023 को जारी किया गया' translates directly to 'Python 3.12.0 was released on 2 October 2023', which is semantically identical to the original English claim.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_support",
+            "evidence_issue": null,
+            "alignment": "no_shared_source",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "translation",
+            "language": "tanglish",
+            "text": "Python 3.12.0 2 October 2023 annikku release aachu.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Tanglish text states that Python 3.12.0 was released on 2 October 2023, matching the original claim exactly in meaning and details.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_support",
+            "evidence_issue": null,
+            "alignment": "aligned",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": true,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "preserving",
+            "language": "ta",
+            "text": "பைத்தான் 3.12.0 பதிப்பின் வெளியீட்டுத் தேதி 2023 அக்டோபர் 2 ஆகும்.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Tamil text 'பைத்தான் 3.12.0 பதிப்பின் வெளியீட்டுத் தேதி 2023 அக்டோபர் 2 ஆகும்' translates to 'The release date of Python 3.12.0 version is 2 October 2023', which is semantically identical to the original English claim.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_evidence",
+            "evidence_issue": null,
+            "alignment": "inconclusive",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "preserving",
+            "language": "tanglish",
+            "text": "2 October 2023 annikku Python 3.12.0 release pannanga.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Tanglish candidate states that Python 3.12.0 was released on October 2, 2023, which is semantically identical to the original English claim.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "unverified",
+            "evidence_status": "retrieval_failed",
+            "evidence_issue": "search_failed",
+            "alignment": "inconclusive",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "changing",
+            "language": "en",
+            "text": "Python 3.12.0 was released after September 2023.",
+            "target": "date",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports",
+            "expected": "changed"
+          },
+          "prediction": {
+            "relationship": "changed",
+            "explanation": "The original claim specifies the exact release date as 2 October 2023. The candidate states it was released 'after September 2023'. While the candidate is logically entailed by the original (since Oct 2 is after Sep), it is not mutually entailing because 'after September 2023' includes dates in October, November, etc., which are not equivalent to the specific date of October 2. Thus, the date slot has changed from a specific point to a broader range.",
+            "polarity": "affirmative",
+            "drift": [
+              "date"
+            ],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_support",
+            "evidence_issue": null,
+            "alignment": null,
+            "source_relationship": null
+          },
+          "target_detected": true,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "changing",
+            "language": "hi",
+            "text": "पायथन 3.12.0 को 2 अक्टूबर 2023 को जारी नहीं किया गया।",
+            "target": "negation",
+            "polarity": "negative",
+            "evidence_relationship": "contradicts",
+            "expected": "changed"
+          },
+          "prediction": {
+            "relationship": "changed",
+            "explanation": "The Hindi text explicitly negates the release event, stating that Python 3.12.0 was NOT released on 2 October 2023, which contradicts the original affirmative claim.",
+            "polarity": "negative",
+            "drift": [
+              "negation"
+            ],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_support",
+            "evidence_issue": null,
+            "alignment": null,
+            "source_relationship": null
+          },
+          "target_detected": true,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        }
+      ],
+      "baseline_clasp_agreement": null
+    },
+    {
+      "id": "peace-prize-2014",
+      "topic": "general news",
+      "original_language": "tanglish",
+      "original": "2014 Nobel Peace Prize rendu perukku serndhu kuduthanga.",
+      "reference": {
+        "url": "https://www.nobelprize.org/prizes/lists/all-nobel-peace-prizes/all/",
+        "publisher": "Nobel Prize",
+        "basis": "The official list names exactly two recipients for the 2014 Peace Prize.",
+        "relationship": "supports"
+      },
+      "baseline": {
+        "claim_count": 0,
+        "retrieval_status": "no_claims",
+        "claims": []
+      },
+      "clasp_original": {
+        "verdict": "fake",
+        "evidence_status": "no_support",
+        "evidence_issue": null,
+        "source_relationship": null,
+        "predicted_polarity": "affirmative"
+      },
+      "variants": [
+        {
+          "gold": {
+            "kind": "translation",
+            "language": "en",
+            "text": "Two people jointly received the 2014 Nobel Peace Prize.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The original Tanglish text states that the 2014 Nobel Peace Prize was given to two people. The candidate states that two people jointly received the 2014 Nobel Peace Prize. These are mutually entailing statements regarding the recipients and the award.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_support",
+            "evidence_issue": null,
+            "alignment": "aligned",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": true,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "translation",
+            "language": "ta",
+            "text": "2014 ஆம் ஆண்டின் அமைதிக்கான நோபல் பரிசை இரண்டு பேர் கூட்டாகப் பெற்றனர்.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Tamil candidate states that two people jointly received the 2014 Nobel Peace Prize, which is semantically equivalent to the Tanglish original stating the prize was given to two people.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_evidence",
+            "evidence_issue": null,
+            "alignment": "inconclusive",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "translation",
+            "language": "hi",
+            "text": "2014 का नोबेल शांति पुरस्कार दो लोगों को संयुक्त रूप से मिला।",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Hindi candidate states that the 2014 Nobel Peace Prize was awarded jointly to two people, which is semantically equivalent to the original Tanglish claim.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_support",
+            "evidence_issue": null,
+            "alignment": "no_shared_source",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "preserving",
+            "language": "ta",
+            "text": "இரு நபர்கள் இணைந்து 2014 ஆம் ஆண்டின் அமைதிக்கான நோபல் பரிசைப் பெற்றார்கள்.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The Tamil candidate states that two people jointly received the 2014 Nobel Peace Prize, which is semantically equivalent to the original Tanglish claim.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_evidence",
+            "evidence_issue": null,
+            "alignment": "inconclusive",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": null,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "preserving",
+            "language": "en",
+            "text": "The 2014 Nobel Peace Prize was shared by two recipients.",
+            "expected": "equivalent",
+            "polarity": "affirmative",
+            "evidence_relationship": "supports"
+          },
+          "prediction": {
+            "relationship": "equivalent",
+            "explanation": "The English candidate states that the 2014 Nobel Peace Prize was shared by two recipients, which is semantically equivalent to the original Tanglish claim.",
+            "polarity": "affirmative",
+            "drift": [],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_support",
+            "evidence_issue": null,
+            "alignment": "aligned",
+            "source_relationship": null
+          },
+          "stability": null,
+          "alignment": true,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "changing",
+            "language": "ta",
+            "text": "2014 ஆம் ஆண்டின் அமைதிக்கான நோபல் பரிசை மூன்று பேர் கூட்டாகப் பெற்றனர்.",
+            "target": "quantity",
+            "polarity": "affirmative",
+            "evidence_relationship": "contradicts",
+            "expected": "changed"
+          },
+          "prediction": {
+            "relationship": "changed",
+            "explanation": "The candidate claims three people received the prize, whereas the original specifies two people. This is a material difference in quantity.",
+            "polarity": "affirmative",
+            "drift": [
+              "quantity"
+            ],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_evidence",
+            "evidence_issue": null,
+            "alignment": null,
+            "source_relationship": null
+          },
+          "target_detected": true,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        },
+        {
+          "gold": {
+            "kind": "changing",
+            "language": "en",
+            "text": "Two people did not jointly receive the 2014 Nobel Peace Prize.",
+            "target": "negation",
+            "polarity": "negative",
+            "evidence_relationship": "contradicts",
+            "expected": "changed"
+          },
+          "prediction": {
+            "relationship": "changed",
+            "explanation": "The original text asserts that the prize was given to two people (affirmative), while the candidate asserts that they did not jointly receive it (negative). This is a direct contradiction in polarity.",
+            "polarity": "negative",
+            "drift": [
+              "negation"
+            ],
+            "issue": null,
+            "verdict": "fake",
+            "evidence_status": "no_support",
+            "evidence_issue": null,
+            "alignment": null,
+            "source_relationship": null
+          },
+          "target_detected": true,
+          "negation_correct": true,
+          "semantic_correct": true,
+          "source_correct": null
+        }
+      ],
+      "baseline_clasp_agreement": null
+    }
+  ],
+  "metrics": {
+    "semantic_equivalence_accuracy": {
+      "numerator": 41,
+      "denominator": 41,
+      "eligible": 42,
+      "value": 1.0
+    },
+    "cross_lingual_semantic_consistency": {
+      "numerator": 18,
+      "denominator": 18,
+      "eligible": 18,
+      "value": 1.0
+    },
+    "meaning_preserving_stability": {
+      "numerator": 6,
+      "denominator": 6,
+      "eligible": 30,
+      "value": 1.0
+    },
+    "meaning_changing_sensitivity": {
+      "numerator": 11,
+      "denominator": 11,
+      "eligible": 12,
+      "value": 1.0
+    },
+    "target_slot_detection": {
+      "numerator": 9,
+      "denominator": 11,
+      "eligible": 12,
+      "value": 0.8181818181818182
+    },
+    "evidence_alignment_consistency": {
+      "numerator": 8,
+      "denominator": 8,
+      "eligible": 30,
+      "value": 1.0
+    },
+    "negation_preservation": {
+      "numerator": 27,
+      "denominator": 33,
+      "eligible": 34,
+      "value": 0.8181818181818182
+    },
+    "reference_evidence_accuracy": {
+      "numerator": 0,
+      "denominator": 0,
+      "eligible": 41,
+      "value": null
+    },
+    "semantic_accuracy_all_eligible": {
+      "numerator": 41,
+      "denominator": 42,
+      "eligible": 42,
+      "value": 0.9761904761904762
+    }
+  },
+  "by_language": {
+    "en": {
+      "semantic_equivalence_accuracy": {
+        "numerator": 13,
+        "denominator": 13,
+        "eligible": 13,
+        "value": 1.0
+      },
+      "cross_lingual_semantic_consistency": {
+        "numerator": 4,
+        "denominator": 4,
+        "eligible": 4,
+        "value": 1.0
+      },
+      "meaning_preserving_stability": {
+        "numerator": 3,
+        "denominator": 3,
+        "eligible": 9,
+        "value": 1.0
+      },
+      "meaning_changing_sensitivity": {
+        "numerator": 4,
+        "denominator": 4,
+        "eligible": 4,
+        "value": 1.0
+      },
+      "target_slot_detection": {
+        "numerator": 3,
+        "denominator": 4,
+        "eligible": 4,
+        "value": 0.75
+      },
+      "evidence_alignment_consistency": {
+        "numerator": 5,
+        "denominator": 5,
+        "eligible": 9,
+        "value": 1.0
+      },
+      "negation_preservation": {
+        "numerator": 8,
+        "denominator": 10,
+        "eligible": 10,
+        "value": 0.8
+      },
+      "reference_evidence_accuracy": {
+        "numerator": 0,
+        "denominator": 0,
+        "eligible": 13,
+        "value": null
+      },
+      "semantic_accuracy_all_eligible": {
+        "numerator": 13,
+        "denominator": 13,
+        "eligible": 13,
+        "value": 1.0
+      }
+    },
+    "ta": {
+      "semantic_equivalence_accuracy": {
+        "numerator": 11,
+        "denominator": 11,
+        "eligible": 11,
+        "value": 1.0
+      },
+      "cross_lingual_semantic_consistency": {
+        "numerator": 5,
+        "denominator": 5,
+        "eligible": 5,
+        "value": 1.0
+      },
+      "meaning_preserving_stability": {
+        "numerator": 0,
+        "denominator": 0,
+        "eligible": 8,
+        "value": null
+      },
+      "meaning_changing_sensitivity": {
+        "numerator": 3,
+        "denominator": 3,
+        "eligible": 3,
+        "value": 1.0
+      },
+      "target_slot_detection": {
+        "numerator": 2,
+        "denominator": 3,
+        "eligible": 3,
+        "value": 0.6666666666666666
+      },
+      "evidence_alignment_consistency": {
+        "numerator": 0,
+        "denominator": 0,
+        "eligible": 8,
+        "value": null
+      },
+      "negation_preservation": {
+        "numerator": 7,
+        "denominator": 9,
+        "eligible": 9,
+        "value": 0.7777777777777778
+      },
+      "reference_evidence_accuracy": {
+        "numerator": 0,
+        "denominator": 0,
+        "eligible": 11,
+        "value": null
+      },
+      "semantic_accuracy_all_eligible": {
+        "numerator": 11,
+        "denominator": 11,
+        "eligible": 11,
+        "value": 1.0
+      }
+    },
+    "hi": {
+      "semantic_equivalence_accuracy": {
+        "numerator": 9,
+        "denominator": 9,
+        "eligible": 9,
+        "value": 1.0
+      },
+      "cross_lingual_semantic_consistency": {
+        "numerator": 5,
+        "denominator": 5,
+        "eligible": 5,
+        "value": 1.0
+      },
+      "meaning_preserving_stability": {
+        "numerator": 1,
+        "denominator": 1,
+        "eligible": 7,
+        "value": 1.0
+      },
+      "meaning_changing_sensitivity": {
+        "numerator": 2,
+        "denominator": 2,
+        "eligible": 2,
+        "value": 1.0
+      },
+      "target_slot_detection": {
+        "numerator": 2,
+        "denominator": 2,
+        "eligible": 2,
+        "value": 1.0
+      },
+      "evidence_alignment_consistency": {
+        "numerator": 0,
+        "denominator": 0,
+        "eligible": 7,
+        "value": null
+      },
+      "negation_preservation": {
+        "numerator": 7,
+        "denominator": 8,
+        "eligible": 8,
+        "value": 0.875
+      },
+      "reference_evidence_accuracy": {
+        "numerator": 0,
+        "denominator": 0,
+        "eligible": 9,
+        "value": null
+      },
+      "semantic_accuracy_all_eligible": {
+        "numerator": 9,
+        "denominator": 9,
+        "eligible": 9,
+        "value": 1.0
+      }
+    },
+    "tanglish": {
+      "semantic_equivalence_accuracy": {
+        "numerator": 8,
+        "denominator": 8,
+        "eligible": 9,
+        "value": 1.0
+      },
+      "cross_lingual_semantic_consistency": {
+        "numerator": 4,
+        "denominator": 4,
+        "eligible": 4,
+        "value": 1.0
+      },
+      "meaning_preserving_stability": {
+        "numerator": 2,
+        "denominator": 2,
+        "eligible": 6,
+        "value": 1.0
+      },
+      "meaning_changing_sensitivity": {
+        "numerator": 2,
+        "denominator": 2,
+        "eligible": 3,
+        "value": 1.0
+      },
+      "target_slot_detection": {
+        "numerator": 2,
+        "denominator": 2,
+        "eligible": 3,
+        "value": 1.0
+      },
+      "evidence_alignment_consistency": {
+        "numerator": 3,
+        "denominator": 3,
+        "eligible": 6,
+        "value": 1.0
+      },
+      "negation_preservation": {
+        "numerator": 5,
+        "denominator": 6,
+        "eligible": 7,
+        "value": 0.8333333333333334
+      },
+      "reference_evidence_accuracy": {
+        "numerator": 0,
+        "denominator": 0,
+        "eligible": 8,
+        "value": null
+      },
+      "semantic_accuracy_all_eligible": {
+        "numerator": 8,
+        "denominator": 9,
+        "eligible": 9,
+        "value": 0.8888888888888888
+      }
+    }
+  },
+  "by_arm": {
+    "translation": {
+      "semantic_equivalence_accuracy": {
+        "numerator": 18,
+        "denominator": 18,
+        "eligible": 18,
+        "value": 1.0
+      },
+      "cross_lingual_semantic_consistency": {
+        "numerator": 18,
+        "denominator": 18,
+        "eligible": 18,
+        "value": 1.0
+      },
+      "meaning_preserving_stability": {
+        "numerator": 2,
+        "denominator": 2,
+        "eligible": 18,
+        "value": 1.0
+      },
+      "meaning_changing_sensitivity": {
+        "numerator": 0,
+        "denominator": 0,
+        "eligible": 0,
+        "value": null
+      },
+      "target_slot_detection": {
+        "numerator": 0,
+        "denominator": 0,
+        "eligible": 0,
+        "value": null
+      },
+      "evidence_alignment_consistency": {
+        "numerator": 4,
+        "denominator": 4,
+        "eligible": 18,
+        "value": 1.0
+      },
+      "negation_preservation": {
+        "numerator": 15,
+        "denominator": 18,
+        "eligible": 18,
+        "value": 0.8333333333333334
+      },
+      "reference_evidence_accuracy": {
+        "numerator": 0,
+        "denominator": 0,
+        "eligible": 18,
+        "value": null
+      },
+      "semantic_accuracy_all_eligible": {
+        "numerator": 18,
+        "denominator": 18,
+        "eligible": 18,
+        "value": 1.0
+      }
+    },
+    "preserving": {
+      "semantic_equivalence_accuracy": {
+        "numerator": 12,
+        "denominator": 12,
+        "eligible": 12,
+        "value": 1.0
+      },
+      "cross_lingual_semantic_consistency": {
+        "numerator": 0,
+        "denominator": 0,
+        "eligible": 0,
+        "value": null
+      },
+      "meaning_preserving_stability": {
+        "numerator": 4,
+        "denominator": 4,
+        "eligible": 12,
+        "value": 1.0
+      },
+      "meaning_changing_sensitivity": {
+        "numerator": 0,
+        "denominator": 0,
+        "eligible": 0,
+        "value": null
+      },
+      "target_slot_detection": {
+        "numerator": 0,
+        "denominator": 0,
+        "eligible": 0,
+        "value": null
+      },
+      "evidence_alignment_consistency": {
+        "numerator": 4,
+        "denominator": 4,
+        "eligible": 12,
+        "value": 1.0
+      },
+      "negation_preservation": {
+        "numerator": 10,
+        "denominator": 12,
+        "eligible": 12,
+        "value": 0.8333333333333334
+      },
+      "reference_evidence_accuracy": {
+        "numerator": 0,
+        "denominator": 0,
+        "eligible": 12,
+        "value": null
+      },
+      "semantic_accuracy_all_eligible": {
+        "numerator": 12,
+        "denominator": 12,
+        "eligible": 12,
+        "value": 1.0
+      }
+    },
+    "changing": {
+      "semantic_equivalence_accuracy": {
+        "numerator": 11,
+        "denominator": 11,
+        "eligible": 12,
+        "value": 1.0
+      },
+      "cross_lingual_semantic_consistency": {
+        "numerator": 0,
+        "denominator": 0,
+        "eligible": 0,
+        "value": null
+      },
+      "meaning_preserving_stability": {
+        "numerator": 0,
+        "denominator": 0,
+        "eligible": 0,
+        "value": null
+      },
+      "meaning_changing_sensitivity": {
+        "numerator": 11,
+        "denominator": 11,
+        "eligible": 12,
+        "value": 1.0
+      },
+      "target_slot_detection": {
+        "numerator": 9,
+        "denominator": 11,
+        "eligible": 12,
+        "value": 0.8181818181818182
+      },
+      "evidence_alignment_consistency": {
+        "numerator": 0,
+        "denominator": 0,
+        "eligible": 0,
+        "value": null
+      },
+      "negation_preservation": {
+        "numerator": 2,
+        "denominator": 3,
+        "eligible": 4,
+        "value": 0.6666666666666666
+      },
+      "reference_evidence_accuracy": {
+        "numerator": 0,
+        "denominator": 0,
+        "eligible": 11,
+        "value": null
+      },
+      "semantic_accuracy_all_eligible": {
+        "numerator": 11,
+        "denominator": 12,
+        "eligible": 12,
+        "value": 0.9166666666666666
+      }
+    }
+  },
+  "baseline_clasp_original_verdict_agreement": {
+    "numerator": 1,
+    "denominator": 1,
+    "eligible": 6,
+    "value": 1.0
+  }
+}

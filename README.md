@@ -87,6 +87,11 @@ Veritas/
 | POST | `/api/v1/extract-url` | Fetch article from URL |
 | POST | `/api/v1/extract-image` | OCR image upload |
 | POST | `/api/v1/transcribe-audio` | Transcribe an audio upload in English, Tamil or Hindi |
+| POST | `/api/v1/clasp/evaluate` | Compare a factual claim across four languages and controlled perturbations |
+
+### CLASP Evaluation Lab
+
+Open **CLASP Evaluation Lab** in the workspace sidebar to compare one claim in English, Tamil, Hindi, and Tanglish. The lab can generate missing translations and controlled perturbations and independently check each claim using configured evidence retrieval. See the [CLASP implementation and evaluation report](research/clasp/REPORT.md) for the API, metric formulas, benchmark results, and local commands.
 
 ### Audio Investigation
 

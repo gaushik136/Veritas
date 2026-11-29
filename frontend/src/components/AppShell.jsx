@@ -8,6 +8,7 @@ import {
   Image as ImageIcon,
   AudioLines,
   ScanSearch,
+  FlaskConical,
   History,
   Settings,
   Search,
@@ -149,6 +150,11 @@ export default function AppShell({ title, subtitle, children }) {
           <NavLink to="/ai-detection" className={navLinkClass} onClick={() => setMobileOpen(false)}>
             <ScanSearch size={17} />
             <span>{t('nav_ai_detect', lang)}</span>
+          </NavLink>
+
+          <NavLink to="/research/clasp" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+            <FlaskConical size={17} />
+            <span>{t('nav_clasp', lang)}</span>
           </NavLink>
 
           <NavLink to="/history" className={navLinkClass} onClick={() => setMobileOpen(false)}>

@@ -24,6 +24,8 @@ from src.input_processing.url_extractor import URLExtractionError, extract_artic
 from src.services.analysis_schemas import AnalysisServiceError, ClaimAnalysisResult, load_env_fallback
 from src.services.ai_detection_service import detect_ai_content
 from src.services.audio_transcription import AudioTranscript, MAX_AUDIO_BYTES, transcribe_audio
+from src.services.clasp_schemas import ClaspReport, ClaspRequest
+from src.services.clasp_service import evaluate_clasp
 from src.services.provider_manager import analyze_text as provider_analyze_text, provider_status
 from src.services.lang_utils import InputLanguage
 from src.services.tanglish_normalizer import TanglishInterpretationError
@@ -41,6 +43,7 @@ DEVELOPMENT_ORIGINS = [
 ]
 MAX_MULTIPART_BYTES = MAX_UPLOAD_BYTES + 64 * 1024
 MAX_TEXT_REQUEST_BYTES = 48 * 1024
+MAX_CLASP_REQUEST_BYTES = 32 * 1024
 
 
 class TextRequest(BaseModel):
@@ -169,6 +172,25 @@ def create_app(engine_provider=get_default_engine) -> FastAPI:
         data = result.model_dump(mode="json", exclude={"tanglish"} if result.tanglish is None else None)
         data["provider_used"] = used_provider
         return data
+
+    @app.post("/api/v1/clasp/evaluate", response_model=ClaspReport)
+    async def clasp_route(request: Request) -> Any:
+        if (request.headers.get("content-type") or "").split(";", 1)[0].strip().lower() != "application/json":
+            return _err("invalid_content_type", "Send a JSON body with a claim field.", 415)
+        try:
+            raw = await _read_limited(request, MAX_CLASP_REQUEST_BYTES)
+        except ValueError as exc:
+            if str(exc) == "invalid_content_length":
+                return _err("invalid_content_length", "Invalid request size.", 400)
+            return _err("request_too_large", "CLASP request exceeds 32 KiB.", 413)
+        try:
+            payload = ClaspRequest.model_validate_json(raw)
+        except ValidationError:
+            return _err("invalid_clasp_request", "Enter one claim of up to 420 characters and valid language options.", 422)
+        try:
+            return await run_in_threadpool(evaluate_clasp, payload)
+        except AnalysisServiceError as exc:
+            return _err(exc.code, str(exc), exc.status_code)
 
     @app.post("/api/v1/detect-ai")
     async def detect_ai_route(request: Request) -> Any:

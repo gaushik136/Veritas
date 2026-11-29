@@ -5,6 +5,7 @@ import json
 import os
 import re
 import time
+from contextlib import contextmanager
 
 from src.services.analysis_schemas import AnalysisServiceError, ClaimAnalysisResult, load_env_fallback, sanitize_text
 from src.services.evidence_analysis import ExtractedClaim, verify_claims
@@ -41,6 +42,14 @@ def _credentials() -> tuple[str, str]:
     if not key:
         raise AnalysisServiceError("api_key_missing", "Groq API key not configured. Set GROQ_API_KEY in backend/.env.", 503)
     return key, os.getenv("GROQ_MODEL", "").strip() or GROQ_DEFAULT_MODEL
+
+
+def groq_retry_delay(error: AnalysisServiceError) -> float:
+    response = getattr(error.__cause__, "response", None)
+    try:
+        return max(1.0, min(65.0, float(response.headers["retry-after"]) + 1))
+    except (AttributeError, KeyError, ValueError):
+        return 35.0
 
 
 def _complete(client, sdk, model: str, instruction: str, value, token_limit: int) -> tuple[dict, int]:
@@ -136,17 +145,10 @@ Return JSON only in the form:
 {{"items":[{{"id":"1.1","passage":0,"relationship":"neutral","source_role":"secondary","directness":"limited","explanation":"..."}}]}}."""
 
 
-def analyze_news_text(
-    text: str, output_lang: str = "en", *, input_lang: InputLanguage = "auto",
-) -> ClaimAnalysisResult:
-    start = time.monotonic()
+@contextmanager
+def groq_completions(*, min_interval: float = 0, rate_limit_retries: int = 0):
+    """Share the configured Groq model, client lifecycle, and error handling."""
     api_key, model = _credentials()
-    original = sanitize_text(text)
-    if not original:
-        raise AnalysisServiceError("invalid_text", "Text cannot be empty.", 422)
-    if output_lang not in SUPPORTED_LANGUAGES:
-        output_lang = detect_language(original)
-
     try:
         import groq
     except ImportError as error:
@@ -157,9 +159,43 @@ def analyze_news_text(
     except Exception as error:
         raise AnalysisServiceError("groq_init_error", "Could not initialize the Groq client.", 503) from error
     try:
-        def complete(instruction: str, value: dict, token_limit: int) -> tuple[dict, int]:
-            return _complete(client, groq, model, instruction, value, token_limit)
+        next_start = 0.0
 
+        def complete(instruction: str, value: dict, token_limit: int) -> tuple[dict, int]:
+            nonlocal next_start
+            if not (min_interval or rate_limit_retries):
+                return _complete(client, groq, model, instruction, value, token_limit)
+            for attempt in range(rate_limit_retries + 1):
+                time.sleep(max(0, next_start - time.monotonic()))
+                next_start = time.monotonic() + min_interval
+                try:
+                    return _complete(client, groq, model, instruction, value, token_limit)
+                except AnalysisServiceError as error:
+                    if error.code != "rate_limited" or attempt == rate_limit_retries:
+                        raise
+                    next_start = max(next_start, time.monotonic() + groq_retry_delay(error))
+
+        yield complete, model
+    finally:
+        client.close()
+
+
+def evidence_classifier(complete, output_lang: str):
+    return lambda material: complete(_classification_prompt(output_lang), {"claims": material}, 1600)
+
+
+def analyze_news_text(
+    text: str, output_lang: str = "en", *, input_lang: InputLanguage = "auto",
+) -> ClaimAnalysisResult:
+    start = time.monotonic()
+    original = sanitize_text(text)
+    if not original:
+        _credentials()
+        raise AnalysisServiceError("invalid_text", "Text cannot be empty.", 422)
+    if output_lang not in SUPPORTED_LANGUAGES:
+        output_lang = detect_language(original)
+
+    with groq_completions() as (complete, model):
         interpretation, normalization_tokens = None, 0
         if input_lang == "tanglish" or (input_lang == "auto" and may_be_tanglish(original)):
             interpretation, normalization_tokens = normalize_tanglish(
@@ -170,11 +206,8 @@ def analyze_news_text(
         extraction, extraction_tokens = complete(prompt, {"text": analysis_text}, 1600 if interpretation else 1200)
         isolated = _extract_claims(extraction, analysis_text, tanglish=interpretation is not None)
         claims, sources, evidence, summary, evidence_tokens = verify_claims(
-            isolated, output_lang,
-            lambda material: complete(_classification_prompt(output_lang), {"claims": material}, 1600),
+            isolated, output_lang, evidence_classifier(complete, output_lang),
         )
-    finally:
-        client.close()
 
     score_available = bool(claims) and all(claim.verdict in ("supported", "refuted", "fake") for claim in claims)
     return ClaimAnalysisResult(

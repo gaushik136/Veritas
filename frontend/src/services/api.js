@@ -42,6 +42,10 @@ export async function analyzeText(text, outputLang = null, signal, inputLang = '
   });
 }
 
+export function evaluateClasp(input, signal) {
+  return request('/api/v1/clasp/evaluate', { method: 'POST', body: JSON.stringify(input), signal });
+}
+
 /** POST /api/v1/transcribe-audio — speech-to-text */
 export async function transcribeAudio(file, format, language, signal) {
   const params = new URLSearchParams({ format, language });
