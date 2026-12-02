@@ -88,6 +88,12 @@ def _err(code: str, msg: str, status: int, **details: Any) -> JSONResponse:
     return JSONResponse(status_code=status, content={"error": {"code": code, "message": msg}, **details})
 
 
+def _service_error(error: AnalysisServiceError, **details: Any) -> JSONResponse:
+    if error.provider_operations:
+        details["provider_operations"] = [operation.model_dump(mode="json") for operation in error.provider_operations]
+    return _err(error.code, str(error), error.status_code, **details)
+
+
 def create_app(engine_provider=get_default_engine) -> FastAPI:
     app = FastAPI(
         title="VERITAS API",
@@ -164,11 +170,11 @@ def create_app(engine_provider=get_default_engine) -> FastAPI:
             )
         except TanglishInterpretationError as exc:
             details = {"tanglish": exc.interpretation.model_dump(mode="json")} if exc.interpretation else {}
-            return _err(exc.code, str(exc), exc.status_code, original_text=exc.original_text, **details)
+            return _service_error(exc, original_text=exc.original_text, **details)
         except AnalysisServiceError as exc:
-            return _err(exc.code, str(exc), exc.status_code)
-        except Exception as exc:
-            return _err("analysis_error", f"Text analysis could not be completed: {str(exc)[:100]}", 500)
+            return _service_error(exc)
+        except Exception:
+            return _err("analysis_error", "Text analysis could not be completed.", 500)
         data = result.model_dump(mode="json", exclude={"tanglish"} if result.tanglish is None else None)
         data["provider_used"] = used_provider
         return data
@@ -190,7 +196,7 @@ def create_app(engine_provider=get_default_engine) -> FastAPI:
         try:
             return await run_in_threadpool(evaluate_clasp, payload)
         except AnalysisServiceError as exc:
-            return _err(exc.code, str(exc), exc.status_code)
+            return _service_error(exc)
 
     @app.post("/api/v1/detect-ai")
     async def detect_ai_route(request: Request) -> Any:
@@ -208,8 +214,10 @@ def create_app(engine_provider=get_default_engine) -> FastAPI:
                         "Text must be non-empty and ≤10,000 characters.", 413 if too_long else 422)
         try:
             result = await run_in_threadpool(detect_ai_content, payload.text)
-        except Exception as exc:
-            return _err("detection_error", f"AI detection could not be completed: {str(exc)[:100]}", 500)
+        except AnalysisServiceError as exc:
+            return _service_error(exc)
+        except Exception:
+            return _err("detection_error", "AI detection could not be completed.", 500)
         return result.model_dump()
 
     @app.post("/api/v1/transcribe-audio", response_model=AudioTranscript)
@@ -228,7 +236,7 @@ def create_app(engine_provider=get_default_engine) -> FastAPI:
                 transcribe_audio, data, request.query_params.get("format", ""), request.query_params.get("language", "")
             )
         except AnalysisServiceError as exc:
-            return _err(exc.code, str(exc), exc.status_code)
+            return _service_error(exc)
 
     @app.post("/api/v1/predict")
     async def predict(request: Request) -> Any:

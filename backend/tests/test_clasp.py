@@ -36,7 +36,7 @@ def proposition(negation="affirmative", predicate="landed"):
 def api(monkeypatch):
     calls = []
 
-    def complete(prompt, payload, max_tokens):
+    def complete(prompt, payload, max_tokens, **kwargs):
         calls.append((prompt, payload))
         if prompt == clasp_service.ORIGINAL_PROMPT:
             if payload["original"]["text"].endswith("?"):
@@ -76,6 +76,7 @@ def api(monkeypatch):
                 rows.append({
                     "id": source["id"], "passage": 0, "directness": "strong", "source_role": "primary",
                     "relationship": "contradicts" if claim["claim"] == NEGATION else "supports",
+                    "quote": source["passages"][0],
                     "explanation": "The supplied mission record addresses this wording.",
                 })
         return {"items": rows}, 0
@@ -172,7 +173,7 @@ def test_generated_perturbations_are_judged_and_duplicates_are_excluded(api, mon
     @contextmanager
     def with_perturbations(**kwargs):
         with underlying(**kwargs) as (complete, model):
-            def generate(prompt, payload, max_tokens):
+            def generate(prompt, payload, max_tokens, **kwargs):
                 result, tokens = complete(prompt, payload, max_tokens)
                 if prompt == clasp_service.GENERATION_PROMPT:
                     for row in payload["requests"]:
@@ -216,7 +217,7 @@ def test_provider_throttling_preserves_partial_report(api, monkeypatch):
     @contextmanager
     def throttled(**kwargs):
         with underlying(**kwargs) as (complete, model):
-            def limited(prompt, payload, max_tokens):
+            def limited(prompt, payload, max_tokens, **kwargs):
                 if prompt == clasp_service.JUDGE_PROMPT:
                     raise AnalysisServiceError("rate_limited", "Provider quota exhausted.", 429)
                 return complete(prompt, payload, max_tokens)
@@ -241,7 +242,7 @@ def test_invalid_generation_keeps_supplied_translation(api, monkeypatch):
     @contextmanager
     def malformed_generation(**kwargs):
         with underlying(**kwargs) as (complete, model):
-            def respond(prompt, payload, max_tokens):
+            def respond(prompt, payload, max_tokens, **kwargs):
                 if prompt == clasp_service.GENERATION_PROMPT:
                     return {}, 0
                 return complete(prompt, payload, max_tokens)
@@ -266,7 +267,7 @@ def test_translations_are_judged_before_optional_probes(api, monkeypatch):
     @contextmanager
     def throttled_after_translations(**kwargs):
         with underlying(**kwargs) as (complete, model):
-            def respond(prompt, payload, max_tokens):
+            def respond(prompt, payload, max_tokens, **kwargs):
                 if prompt == clasp_service.GENERATION_PROMPT and payload["requests"][0]["kind"] != "translation":
                     assert any(called == clasp_service.JUDGE_PROMPT for called, _ in api[1])
                     raise AnalysisServiceError("rate_limited", "Provider quota exhausted.", 429)

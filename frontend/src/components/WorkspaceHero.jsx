@@ -45,7 +45,7 @@ export function EvidencePhoto({ priority } = {}) {
   return (
     <div className="evidence-cover__media" ref={mediaRef}>
       <img className="evidence-cover__image" src="/evidence-desk-ice.webp" alt=""
-        width="1536" height="1024" decoding="async" fetchPriority={priority} />
+        width="1536" height="1024" decoding="async" fetchpriority={priority} />
     </div>
   );
 }

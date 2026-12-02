@@ -13,10 +13,10 @@ export default function HistoryPage() {
   const { lang } = useLanguage()
   const { addToast } = useToast()
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const [items, setItems] = useState(() => getHistory())
-  const [query, setQuery] = useState(() => searchParams.get('q') || '')
+  const query = searchParams.get('q') || ''
   const [dateFilter, setDateFilter] = useState('all') // 'all' | 'today' | '7d' | '30d'
   const [verdictFilter, setVerdictFilter] = useState('all') // 'all' | 'verified' | 'mixed' | 'flagged'
   const [typeFilter, setTypeFilter] = useState('all')
@@ -24,6 +24,7 @@ export default function HistoryPage() {
 
   const filtered = useMemo(() => {
     const now = Date.now()
+    const today = new Date(now).toDateString()
     return items.filter((item) => {
       if (query.trim()) {
         const q = query.trim().toLowerCase()
@@ -41,9 +42,11 @@ export default function HistoryPage() {
       }
 
       if (dateFilter !== 'all') {
-        const ts = new Date(item.timestamp).getTime()
+        const date = new Date(item.timestamp)
+        const ts = date.getTime()
+        if (!Number.isFinite(ts) || ts > now) return false
         const diffDays = (now - ts) / (1000 * 60 * 60 * 24)
-        if (dateFilter === 'today' && diffDays > 1) return false
+        if (dateFilter === 'today' && date.toDateString() !== today) return false
         if (dateFilter === '7d' && diffDays > 7) return false
         if (dateFilter === '30d' && diffDays > 30) return false
       }
@@ -51,6 +54,13 @@ export default function HistoryPage() {
       return true
     })
   }, [items, query, dateFilter, verdictFilter, typeFilter])
+
+  function setQuery(query) {
+    const next = new URLSearchParams(searchParams)
+    if (query) next.set('q', query)
+    else next.delete('q')
+    setSearchParams(next, { replace: true })
+  }
 
   function handleClear() {
     try {

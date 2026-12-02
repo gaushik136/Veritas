@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import AppShell from '../components/AppShell.jsx';
 import WorkspaceHero from '../components/WorkspaceHero.jsx';
-import { ReportClaim, ReportMeter, VerdictDistribution } from '../components/InvestigationResults.jsx';
+import { ClaimVerdict, ReportClaim, ReportMeter, VerdictDistribution } from '../components/InvestigationResults.jsx';
 import EvidenceExplorer from '../components/EvidenceExplorer.jsx';
 import ReportInsights, { ReportFacts, reportRunDetails } from '../components/ReportInsights.jsx';
 import { useToast } from '../contexts/ToastContext.jsx';
@@ -65,6 +65,7 @@ function InvestigationReport({ entry }) {
   const score = percentage(evidenceScore(entry));
   const verdict = claims.length ? reportVerdict(score, archived, claims) : { label: 'No claims to assess', color: 'var(--report-neutral)' };
   const summary = analysis.summary || entry.summary;
+  const reportLanguage = analysis.language || entry.output_lang;
   const reportDate = new Date(entry.timestamp).toLocaleString();
   const inputType = INPUT_TYPES[entry.inputType] || entry.inputType;
   const aiProbability = percentage(entry.ai_detection?.ai_probability);
@@ -138,6 +139,7 @@ function InvestigationReport({ entry }) {
         `Evidence status: ${EVIDENCE_STATES[claim.evidenceStatus] || 'Historical model assessment'}`,
         `Confidence: ${claim.confidence === null ? 'N/A' : `${claim.confidence}%`}`,
         `Explanation: ${claim.explanation || ''}`,
+        ...(claim.answerSource ? [`Answer source: ${claim.answerSource.title} (${claim.answerSource.url})`] : []),
         ...claim.evidenceItems.flatMap(item => [
           '',
           `- ${item.relationship} · ${item.title} (${item.publisher || item.domain})`,
@@ -180,12 +182,34 @@ function InvestigationReport({ entry }) {
 
       {archived && <div className="alert-banner alert-banner--info"><Info size={17} /> This report predates live retrieval. Its saved verdicts and source suggestions are historical model output.</div>}
       <div className="report-overview">
-        <section className="report-panel report-overview__assessment">
-          <h2>Credibility assessment</h2>
-          <span className="report-overview__verdict" style={{ '--assessment-color': verdict.color }}><ShieldCheck size={17} /> {verdict.label}</span>
-          {summary && <p className="report-overview__summary">{summary}</p>}
+        <section className="report-panel report-overview__assessment" aria-labelledby="report-answer">
+          <h2 id="report-answer">{archived ? 'Credibility assessment' : 'Evidence-based answer'}</h2>
+          {!archived && claims.length > 0 ? (
+            <ul className="report-answers">
+              {claims.map((claim, index) => (
+                <li key={index}>
+                  <div className="report-answers__claim">
+                    <ClaimVerdict verdict={claim.verdict} />
+                    <span lang={claim.language || undefined}>{claim.text}</span>
+                  </div>
+                  <p lang={reportLanguage}>{claim.explanation || 'No explanation was returned.'}</p>
+                  {claim.answerSource && (
+                    <a href={claim.answerSource.url} target="_blank" rel="noopener noreferrer">
+                      {claim.answerSource.title} · {claim.answerSource.publisher || claim.answerSource.domain}
+                      <ExternalLink size={13} aria-hidden="true" />
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <>
+              <span className="report-overview__verdict" style={{ '--assessment-color': verdict.color }}><ShieldCheck size={17} /> {verdict.label}</span>
+              {summary && <p className="report-overview__summary" lang={reportLanguage}>{summary}</p>}
+            </>
+          )}
           {score !== null && <ReportMeter label="Share of claims supported" value={score} color={verdict.color} />}
-          {!archived && score === null && <p className="frost-note">An overall score requires a decisive verdict on every claim.</p>}
+          {!archived && claims.length > 0 && score === null && <p className="frost-note">An overall score requires a decisive verdict on every claim.</p>}
         </section>
         <VerdictDistribution claims={claims} archived={archived} filter={filter} onFilter={nextFilter => { setFilter(nextFilter); showSection('claims'); }} />
       </div>
@@ -277,7 +301,7 @@ function InvestigationReport({ entry }) {
                   {[
                     { n: '01', title: 'Content Ingestion', desc: 'Submitted text, extracted articles, image text and reviewed audio transcripts are prepared for analysis.' },
                     { n: '02', title: 'Claim Extraction', desc: 'Key factual assertions are identified and isolated from the content using large language model analysis.' },
-                    { n: '03', title: 'Evidence Retrieval and Review', desc: 'The configured search provider returns original passages. Groq assesses each passage against its specific claim.' },
+                    { n: '03', title: 'Evidence Retrieval and Review', desc: 'The configured search provider returns original passages. The chat model assesses each passage against its specific claim.' },
                     { n: '04', title: 'Verdict and Coverage', desc: 'Direct evidence can support or refute a claim. When a completed review finds no supporting evidence, the claim is marked Fake. Conflicting evidence, weak support, or incomplete checks leave the claim uncertain.' },
                     { n: '05', title: 'Report Generation', desc: 'A structured investigation report is generated summarizing findings, verdict distribution and source citations.' },
                   ].map(({ n, title, desc }) => (

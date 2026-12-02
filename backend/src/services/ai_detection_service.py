@@ -1,19 +1,18 @@
 """AI-origin linguistic assessment via Groq (probabilistic, not definitive)."""
 from __future__ import annotations
-import json
+import math
 import os
-import re
 import time
-from typing import Any
 
 from pydantic import BaseModel, Field
 
 from src.services.analysis_schemas import (
-    load_env_fallback as _load_env_fallback,
-    sanitize_text as _sanitize_text,
+    AnalysisServiceError,
+    ProviderOperation,
+    load_env_fallback,
+    sanitize_text,
 )
-
-DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b"
+from src.services.groq_service import GROQ_DEFAULT_MODEL, groq_completions, operation_model
 
 _AI_DETECTION_PROMPT = """You are an expert computational linguist performing a probabilistic linguistic assessment to estimate whether text exhibits patterns common in LLM-generated writing versus human writing.
 
@@ -54,43 +53,32 @@ class AIDetectionResult(BaseModel):
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     indicators: list[str] = Field(default_factory=list)
     explanation: str = ""
-    model_used: str = DEFAULT_GROQ_MODEL
+    model_used: str = GROQ_DEFAULT_MODEL
     analysis_time_ms: int = 0
+    provider_operations: list[ProviderOperation] = Field(default_factory=list)
 
 
 _VALID_VERDICTS = {"likely_ai", "likely_human", "uncertain"}
 
 
+def _bounded_score(value: object, default: float, ceiling: float) -> float:
+    try:
+        score = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    return max(0.0, min(ceiling, score)) if math.isfinite(score) else default
+
+
 def detect_ai_content(text: str) -> AIDetectionResult:
     """Assess whether text exhibits AI-like or human-like linguistic patterns via Groq."""
-    start = time.time()
-    _load_env_fallback()
-
-    api_key = os.environ.get("GROQ_API_KEY", "").strip()
-    model = os.environ.get("GROQ_MODEL", DEFAULT_GROQ_MODEL).strip() or DEFAULT_GROQ_MODEL
-
-    if not api_key:
-        return AIDetectionResult(
-            verdict="uncertain",
-            ai_probability=0.5,
-            confidence=0.0,
-            indicators=["AI-origin assessment unavailable — GROQ_API_KEY not configured"],
-            explanation="AI-origin linguistic assessment could not be completed because GROQ_API_KEY is missing.",
-            model_used=model,
-        )
-
-    sanitized = _sanitize_text(text)
+    start = time.monotonic()
+    sanitized = sanitize_text(text)
     if not sanitized:
-        return AIDetectionResult(
-            verdict="uncertain",
-            ai_probability=0.5,
-            confidence=0.0,
-            indicators=["No text provided"],
-            explanation="No text was provided for AI-origin assessment.",
-            model_used=model,
-        )
+        raise AnalysisServiceError("invalid_text", "Enter text for AI-origin assessment.", 422)
 
     if len(sanitized.split()) < 15:
+        load_env_fallback()
+        model = os.getenv("GROQ_MODEL", "").strip() or GROQ_DEFAULT_MODEL
         return AIDetectionResult(
             verdict="uncertain",
             ai_probability=0.5,
@@ -100,60 +88,14 @@ def detect_ai_content(text: str) -> AIDetectionResult:
             model_used=model,
         )
 
-    try:
-        import groq
-    except ImportError:
-        return AIDetectionResult(
-            verdict="uncertain",
-            ai_probability=0.5,
-            confidence=0.0,
-            indicators=["Groq SDK not installed"],
-            explanation="AI-origin assessment unavailable because the groq package is not installed.",
-            model_used=model,
-        )
-
-    try:
-        client = groq.Groq(api_key=api_key, timeout=25.0)
-        completion = client.chat.completions.create(
-            model=model,
-            messages=[
-                {"role": "system", "content": _AI_DETECTION_PROMPT},
-                {"role": "user", "content": f"Assess the linguistic patterns of this text:\n\n{sanitized[:6000]}"},
-            ],
-            temperature=0.1,
-            max_tokens=1024,
-            response_format={"type": "json_object"},
-        )
-        raw_text = (completion.choices[0].message.content or "").strip()
-        raw_text = re.sub(r"^```(?:json)?\s*", "", raw_text)
-        raw_text = re.sub(r"\s*```$", "", raw_text)
-        data: dict[str, Any] = json.loads(raw_text)
-    except Exception as exc:
-        return AIDetectionResult(
-            verdict="uncertain",
-            ai_probability=0.5,
-            confidence=0.0,
-            indicators=["AI-origin assessment request failed"],
-            explanation=f"AI-origin assessment could not be completed: {str(exc)[:120]}",
-            model_used=model,
-            analysis_time_ms=int((time.time() - start) * 1000),
-        )
-
-    elapsed_ms = int((time.time() - start) * 1000)
+    operations: list[ProviderOperation] = []
+    with groq_completions(operations=operations) as (complete, model):
+        data, _ = complete(_AI_DETECTION_PROMPT, {"text": sanitized}, 1024, operation="ai_detection")
+    elapsed_ms = int((time.monotonic() - start) * 1000)
 
     verdict = str(data.get("verdict", "uncertain")).lower().strip()
     if verdict not in _VALID_VERDICTS:
         verdict = "uncertain"
-
-    try:
-        ai_prob = max(0.0, min(1.0, float(data.get("ai_probability", 0.5))))
-    except Exception:
-        ai_prob = 0.5
-
-    try:
-        conf = max(0.0, min(0.95, float(data.get("confidence", 0.5))))
-    except Exception:
-        conf = 0.5
 
     raw_indicators = data.get("indicators", [])
     indicators: list[str] = []
@@ -166,10 +108,11 @@ def detect_ai_content(text: str) -> AIDetectionResult:
 
     return AIDetectionResult(
         verdict=verdict,
-        ai_probability=ai_prob,
-        confidence=conf,
+        ai_probability=_bounded_score(data.get("ai_probability"), 0.5, 1.0),
+        confidence=_bounded_score(data.get("confidence"), 0.0, 0.95),
         indicators=indicators,
         explanation=explanation,
-        model_used=model,
+        model_used=operation_model(operations, model),
         analysis_time_ms=elapsed_ms,
+        provider_operations=operations,
     )

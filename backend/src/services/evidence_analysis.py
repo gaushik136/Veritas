@@ -4,11 +4,13 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 import re
+import unicodedata
 from typing import Callable
 
 from src.services.analysis_schemas import AnalysisServiceError, Claim, Source
 from src.services.evidence_retrieval import Candidate, RetrievalError, provider_configuration, retrieve, url_key
 from src.services.evidence_schemas import EvidenceItem, EvidenceReport
+from src.services.lang_utils import detect_language
 
 
 @dataclass(frozen=True)
@@ -33,40 +35,41 @@ MESSAGES = {
         "limited": "The retrieved passages were too limited to establish a verdict.",
         "conflicting": "Retrieved passages point in different directions. The claim remains uncertain.",
         "no_evidence": "The search returned no usable passages for this claim.",
-        "no_support": "Marked Fake because the completed search and review found no evidence supporting this claim.",
         "retrieval_failed": "Evidence retrieval failed for this claim.",
         "unavailable": "Evidence retrieval is unavailable because a search provider is not configured.",
         "unassessed": "This passage could not be assessed reliably.",
         "no_claims": "No verifiable factual claims were isolated from the submitted text.",
-        "summary": "{total} claims reviewed. {supported} supported, {refuted} contradicted, {fake} marked fake for lack of support, and {uncertain} uncertain.",
+        "summary": "{total} claims reviewed. {supported} supported, {refuted} contradicted, and {uncertain} unverified.",
     },
     "ta": {
         "retrieved": "கூற்றுடன் நேரடித் தொடர்புடைய ஆதாரப் பகுதி கிடைத்தது.",
         "limited": "கிடைத்த பகுதிகள் ஒரு தீர்ப்பை உறுதிசெய்யப் போதுமானதாக இல்லை.",
         "conflicting": "கிடைத்த ஆதாரப் பகுதிகள் முரண்படுகின்றன. கூற்று உறுதிசெய்யப்படவில்லை.",
         "no_evidence": "தேடலில் இந்தக் கூற்றுக்குப் பயன்படும் ஆதாரப் பகுதிகள் கிடைக்கவில்லை.",
-        "no_support": "தேடலும் மதிப்பீடும் முடிந்த பின் இந்தக் கூற்றை ஆதரிக்கும் ஆதாரம் கிடைக்காததால் இது போலி எனக் குறிக்கப்பட்டது.",
         "retrieval_failed": "இந்தக் கூற்றுக்கான ஆதாரங்களைப் பெற முடியவில்லை.",
         "unavailable": "தேடல் சேவை கட்டமைக்கப்படாததால் ஆதாரங்களைப் பெற முடியவில்லை.",
         "unassessed": "இந்தப் பகுதியை நம்பகமாக மதிப்பிட முடியவில்லை.",
         "no_claims": "சமர்ப்பிக்கப்பட்ட உரையில் சரிபார்க்கக்கூடிய உண்மைக் கூற்றுகள் கண்டறியப்படவில்லை.",
-        "summary": "{total} கூற்றுகள் மதிப்பிடப்பட்டன. {supported} ஆதரிக்கப்பட்டன, {refuted} மறுக்கப்பட்டன, {fake} ஆதாரம் இல்லாததால் போலி எனக் குறிக்கப்பட்டன, {uncertain} உறுதியற்றவை.",
+        "summary": "{total} கூற்றுகள் மதிப்பிடப்பட்டன. {supported} ஆதரிக்கப்பட்டன, {refuted} மறுக்கப்பட்டன, {uncertain} உறுதிசெய்யப்படவில்லை.",
     },
     "hi": {
         "retrieved": "दावे से सीधे जुड़ा एक अंश प्राप्त हुआ।",
         "limited": "प्राप्त अंश किसी निष्कर्ष के लिए पर्याप्त नहीं थे।",
         "conflicting": "प्राप्त अंश परस्पर विरोधी हैं। दावा अनिश्चित है।",
         "no_evidence": "खोज में इस दावे के लिए कोई उपयोगी अंश नहीं मिला।",
-        "no_support": "खोज और समीक्षा पूरी होने पर दावे के समर्थन में कोई साक्ष्य नहीं मिला, इसलिए इसे फ़र्ज़ी चिह्नित किया गया।",
         "retrieval_failed": "इस दावे के लिए साक्ष्य प्राप्त करने में विफलता हुई।",
         "unavailable": "खोज प्रदाता कॉन्फ़िगर न होने के कारण साक्ष्य प्राप्त करना उपलब्ध नहीं है।",
         "unassessed": "इस अंश का विश्वसनीय आकलन नहीं हो सका।",
         "no_claims": "दिए गए पाठ से जाँच योग्य तथ्यात्मक दावे अलग नहीं किए जा सके।",
-        "summary": "{total} दावों की समीक्षा हुई। {supported} समर्थित, {refuted} खंडित, {fake} समर्थन न मिलने पर फ़र्ज़ी चिह्नित और {uncertain} अनिश्चित हैं।",
+        "summary": "{total} दावों की समीक्षा हुई। {supported} समर्थित, {refuted} खंडित और {uncertain} असत्यापित हैं।",
     },
 }
 
 RELATIONS = {"supports", "contradicts", "neutral", "insufficient"}
+_ENGLISH_FUNCTION_WORDS = set(
+    "a an and are as at be been by did do does for from had has have he her his i in is it its "
+    "of on or said says she that the their them they this to was were when which who will with would".split()
+)
 
 
 def _lookup(claim: ExtractedClaim, provider: str, key: str) -> ClaimSearch:
@@ -125,15 +128,41 @@ def _shares_origin(candidate: Candidate, seen: list[Candidate]) -> bool:
     return False
 
 
+def _has_grounded_quote(claim: ExtractedClaim, candidate: Candidate, passage: str, value) -> bool:
+    if not isinstance(value, str):
+        return False
+    quote = " ".join(unicodedata.normalize("NFC", value).split())
+    selected_passage = " ".join(unicodedata.normalize("NFC", passage).split())
+    if len(_key_words(quote)) < 2 or quote not in selected_passage:
+        return False
+
+    source_language = (candidate.source.language or detect_language(passage)).split("-")[0]
+    if claim.language != "en" or source_language != "en":
+        # The assessment compares meaning across languages. Exact quotation still grounds the result.
+        return True
+
+    # Catch unrelated or generic English quotes even if the classifier marks them strong.
+    claim_terms = _key_words(claim.text) - _ENGLISH_FUNCTION_WORDS
+    quote_terms = _key_words(quote) - _ENGLISH_FUNCTION_WORDS
+    title_terms = _key_words(candidate.source.title) - _ENGLISH_FUNCTION_WORDS
+    minimum_overlap = 1 if len(claim_terms) <= 2 else 2
+    return (
+        len(quote_terms) >= 2
+        and any(term.isalpha() for term in claim_terms & quote_terms)
+        and len(claim_terms & (quote_terms | title_terms)) >= minimum_overlap
+    )
+
+
 def _make_item(
-    candidate: Candidate, identifier: str, row: dict | None, fallback: str, shared_origin: bool,
+    claim: ExtractedClaim, candidate: Candidate, identifier: str, row: dict | None, fallback: str, shared_origin: bool,
 ) -> tuple[EvidenceItem, bool]:
     row = row or {}
     index = row.get("passage")
     relation = row.get("relationship")
     explanation = row.get("explanation")
+    valid_index = type(index) is int and 0 <= index < len(candidate.passages)
     assessed = (
-        type(index) is int and 0 <= index < len(candidate.passages)
+        valid_index
         and isinstance(relation, str) and relation in RELATIONS
         and isinstance(explanation, str) and 0 < len(explanation.strip()) <= 500
         and not re.search(r"https?://|www\.", explanation, re.I)
@@ -143,24 +172,26 @@ def _make_item(
         proposed_role if proposed_role in ("primary", "secondary", "unclear") else "unclear"
     )
     direct = assessed and relation in ("supports", "contradicts") and row.get("directness") == "strong"
+    if direct and not _has_grounded_quote(claim, candidate, candidate.passages[index], row.get("quote")):
+        assessed, direct = False, False
     return EvidenceItem(
-        **candidate.source.model_dump(), id=identifier, excerpt=candidate.passages[index if assessed else 0],
+        **candidate.source.model_dump(), id=identifier, excerpt=candidate.passages[index if valid_index else 0],
         relationship=relation if assessed else "insufficient", explanation=explanation.strip() if assessed else fallback,
         source_role=role, directness="strong" if direct else "limited", shared_origin=shared_origin,
     ), assessed
 
 
-def _decision(items: list[EvidenceItem], provider: str) -> tuple[str, str, str]:
+def _decision(items: list[EvidenceItem], provider: str) -> tuple[str, str, EvidenceItem | None]:
     directions = {item.relationship for item in items} & {"supports", "contradicts"}
     if len(directions) == 2:
-        return "unverified", "conflicting", ""
+        return "unverified", "conflicting", None
     # The Wikipedia adapter attributes its own encyclopedia extracts as secondary.
     eligible_roles = {"primary", "secondary"} if provider == "wikipedia" else {"primary"}
     for item in items:
         if item.source_role in eligible_roles and item.directness == "strong":
             verdict = "supported" if item.relationship == "supports" else "refuted"
-            return verdict, "retrieved", item.explanation
-    return "unverified", "limited", ""
+            return verdict, "retrieved", item
+    return "unverified", "limited", None
 
 
 def verify_claims(
@@ -202,7 +233,7 @@ def verify_claims(
         for j, candidate in enumerate(search.candidates):
             identifier = f"{i + 1}.{j + 1}"
             item, assessed = _make_item(
-                candidate, identifier, evaluations.get(identifier), messages["unassessed"], _shares_origin(candidate, seen)
+                claim, candidate, identifier, evaluations.get(identifier), messages["unassessed"], _shares_origin(candidate, seen)
             )
             if not assessed and not evaluation_issue:
                 issues.append("assessment_incomplete")
@@ -212,32 +243,32 @@ def verify_claims(
                 seen.append(candidate)
             flattened.setdefault(url_key(item.url), Source(title=item.title, url=item.url, relevance=item.explanation))
 
+        decisive_item = None
         if search.failed:
-            verdict, status, detail = "unverified", "retrieval_failed", ""
+            verdict, status = "unverified", "retrieval_failed"
         elif not items:
-            verdict, status, detail = "unverified", "no_evidence", ""
+            verdict, status = "unverified", "no_evidence"
         else:
             if evaluation_issue:
                 issues.append(evaluation_issue)
-            verdict, status, detail = _decision(items, provider)
+            verdict, status, decisive_item = _decision(items, provider)
             # A missing search or assessment cannot rule out a conflict.
             if issues and status == "retrieved":
-                verdict, status, detail = "unverified", "limited", ""
-        if not issues and status in ("no_evidence", "limited") and not any(item.relationship == "supports" for item in items):
-            verdict, status, detail = "fake", "no_support" if items else "no_evidence", messages["no_support"]
+                verdict, status, decisive_item = "unverified", "limited", None
+        detail = decisive_item.explanation if decisive_item else ""
         all_issues.extend(issues)
         claims.append(Claim(
             text=claim.text, language=claim.language, verdict=verdict, confidence=0, confidence_available=False,
-            explanation=detail or messages[status], why_fake=detail if verdict in ("refuted", "fake") else "",
-            evidence=next((item.excerpt for item in items if item.explanation == detail), "") if status == "retrieved" else "",
+            explanation=detail or messages[status], why_fake=detail if verdict == "refuted" else "",
+            evidence=decisive_item.excerpt if decisive_item else "",
+            evidence_source_id=decisive_item.id if decisive_item else None,
             evidence_status=status, evidence_items=items, evidence_issue=issues[0] if issues else None,
         ))
 
     supported = sum(claim.verdict == "supported" for claim in claims)
     refuted = sum(claim.verdict == "refuted" for claim in claims)
-    fake = sum(claim.verdict == "fake" for claim in claims)
-    summary = messages["summary"].format(total=len(claims), supported=supported, refuted=refuted, fake=fake,
-                                         uncertain=len(claims) - supported - refuted - fake)
+    summary = messages["summary"].format(total=len(claims), supported=supported, refuted=refuted,
+                                         uncertain=len(claims) - supported - refuted)
     if all(search.failed for search in searches):
         overall_status = "retrieval_failed"
     elif all_issues:

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChartBar, Database, GitFork } from 'lucide-react';
 import { useScrollReveal } from '../contexts/useScrollReveal.js';
-import { EVIDENCE_ISSUES, EVIDENCE_PROVIDERS, RELATIONSHIPS, REVIEW_STATES } from '../services/reportData.js';
+import { chatModelLabels, EVIDENCE_ISSUES, EVIDENCE_PROVIDERS, RELATIONSHIPS, REVIEW_STATES } from '../services/reportData.js';
 import { EvidenceStatus } from './EvidenceExplorer.jsx';
 import { ClaimVerdict } from './InvestigationResults.jsx';
 
@@ -30,12 +30,13 @@ export function ReportFacts({ report, evidence, count }) {
 }
 
 export function reportRunDetails(analysis, report) {
+  const models = chatModelLabels(analysis.provider_operations);
   const duration = Number.isFinite(analysis.analysis_time_ms) && analysis.analysis_time_ms > 0
     ? `${(analysis.analysis_time_ms / 1000).toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 })} s`
     : null;
   return [
     ['Search provider', EVIDENCE_PROVIDERS[report.provider] || 'Unavailable'],
-    ['Analysis model', analysis.model_used],
+    [models.length > 1 ? 'Analysis models' : 'Analysis model', models.join(', ') || analysis.model_used],
     ['Processing time', duration],
     ['Model tokens', Number.isInteger(analysis.tokens_used) && analysis.tokens_used > 0 ? analysis.tokens_used.toLocaleString() : null],
   ].filter(([, value]) => value);

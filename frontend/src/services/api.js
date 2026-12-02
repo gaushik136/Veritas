@@ -67,26 +67,28 @@ export async function transcribeAudio(file, format, language, signal) {
 }
 
 /** POST /api/v1/predict — ML classification */
-export async function predict(task, text) {
+export async function predict(task, text, signal) {
   return request('/api/v1/predict', {
     method: 'POST',
+    signal,
     body: JSON.stringify({ task, text }),
   });
 }
 
 /** POST /api/v1/extract-url — Fetch article from URL */
-export async function extractUrl(url) {
+export async function extractUrl(url, signal) {
   return request('/api/v1/extract-url', {
     method: 'POST',
+    signal,
     body: JSON.stringify({ url }),
   });
 }
 
 /** POST /api/v1/extract-image — OCR image */
-export async function extractImage(file) {
+export async function extractImage(file, signal) {
   const formData = new FormData();
   formData.append('file', file);
-  return request('/api/v1/extract-image', { method: 'POST', body: formData });
+  return request('/api/v1/extract-image', { method: 'POST', body: formData, signal });
 }
 
 /** GET /ready — Backend + model readiness */
@@ -95,9 +97,10 @@ export async function checkReady() {
 }
 
 /** POST /api/v1/detect-ai — AI vs human origin detection */
-export async function detectAI(text) {
+export async function detectAI(text, signal) {
   return request('/api/v1/detect-ai', {
     method: 'POST',
+    signal,
     body: JSON.stringify({ text }),
   });
 }

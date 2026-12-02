@@ -2,6 +2,7 @@
 from io import BytesIO
 import json
 import pytest
+import requests
 from fastapi.testclient import TestClient
 from unittest.mock import MagicMock
 from PIL import Image
@@ -117,7 +118,7 @@ def test_extract_url_returns_article_text_and_native_language(monkeypatch):
     url = "https://news.example.com/space"
     paragraph = "சந்திரயான்-3 நிலவில் தரையிறங்கியது. விண்கலம் நிலவின் தெற்குப் பகுதியில் ஆய்வுகளை மேற்கொண்டது."
     html = f"<html><title>Mission update</title><article><p>{paragraph}</p><p>{paragraph}</p></article></html>"
-    upstream = MagicMock(status_code=200, encoding="utf-8", headers={"content-type": "text/html"})
+    upstream = MagicMock(status_code=200, encoding="ISO-8859-1", headers={"content-type": "text/html"})
     upstream.iter_content.return_value = [html.encode("utf-8")]
     session = MagicMock()
     session.get.return_value = upstream
@@ -131,6 +132,40 @@ def test_extract_url_returns_article_text_and_native_language(monkeypatch):
     assert response.json()["extracted_text"] == f"{paragraph}\n\n{paragraph}"
     assert response.json()["detected_language"] == "ta"
     assert session.get.call_args.args[0] == url
+    upstream.close.assert_called_once()
+    session.close.assert_called_once()
+
+
+def test_extract_url_reports_truncated_article(monkeypatch):
+    url = "https://news.example.com/space"
+    paragraph = "The space agency published a new mission update. " * 500
+    html = f"<html><article><p>{paragraph}</p></article></html>"
+    upstream = MagicMock(status_code=200, headers={"content-type": "text/html"})
+    upstream.iter_content.return_value = [html.encode()]
+    monkeypatch.setattr("src.input_processing.url_extractor._is_private_ip", lambda _: False)
+    monkeypatch.setattr("requests.Session", lambda: MagicMock(get=MagicMock(return_value=upstream)))
+
+    response = TestClient(create_app()).post("/api/v1/extract-url", json={"url": url})
+
+    assert response.status_code == 200
+    assert response.json()["extracted_text"] == paragraph[:8000].rstrip()
+    assert "8,000 characters" in response.json()["warnings"][0]
+
+
+def test_extract_url_handles_stream_failure(monkeypatch):
+    upstream = MagicMock(status_code=200, headers={"content-type": "text/html"})
+    upstream.iter_content.side_effect = requests.exceptions.ChunkedEncodingError("Fixture transfer failure")
+    session = MagicMock()
+    session.get.return_value = upstream
+    monkeypatch.setattr("src.input_processing.url_extractor._is_private_ip", lambda _: False)
+    monkeypatch.setattr("requests.Session", lambda: session)
+
+    response = TestClient(create_app()).post("/api/v1/extract-url", json={"url": "https://news.example.com/space"})
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "fetch_failed"
+    upstream.close.assert_called_once()
+    session.close.assert_called_once()
 
 
 def test_extract_image_preserves_local_ocr_result(monkeypatch):
@@ -165,6 +200,33 @@ def test_ai_detection_keeps_its_existing_groq_path(monkeypatch):
     assert response.json()["verdict"] == "likely_human"
     assert response.json()["model_used"] == "qwen/qwen3.8-27b"
     sdk.chat.completions.create.assert_called_once()
+
+
+def test_ai_detection_surfaces_invalid_provider_output(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "fixture-key")
+    sdk = MagicMock()
+    sdk.chat.completions.create.return_value.choices[0].message.content = "[]"
+    monkeypatch.setattr("groq.Groq", lambda **_: sdk)
+    text = "The space agency published an update after it reviewed the data collected by the spacecraft last week."
+
+    response = TestClient(create_app()).post("/api/v1/detect-ai", json={"text": text})
+
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "invalid_response"
+    sdk.close.assert_called_once()
+
+
+@pytest.mark.parametrize(("path", "handler"), [
+    ("analyze-text", "provider_analyze_text"),
+    ("detect-ai", "detect_ai_content"),
+])
+def test_unexpected_provider_errors_omit_internal_details(monkeypatch, path, handler):
+    monkeypatch.setattr(f"main.{handler}", MagicMock(side_effect=RuntimeError("internal fixture details")))
+
+    response = TestClient(create_app()).post(f"/api/v1/{path}", json={"text": "Test input"})
+
+    assert response.status_code == 500
+    assert "internal fixture details" not in response.text
 
 
 def test_predict_text_too_long():

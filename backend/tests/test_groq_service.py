@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -18,6 +19,8 @@ from src.services.lang_utils import detect_language, validate_output_language, l
 from src.services.analysis_schemas import ClaimAnalysisResult, AnalysisServiceError
 from src.services.groq_service import analyze_news_text as groq_analyze
 from src.services import groq_service, provider_manager
+from src.services.evidence_retrieval import Candidate
+from src.services.evidence_schemas import EvidenceSource
 
 
 # ---------------------------------------------------------------------------
@@ -112,23 +115,99 @@ def test_groq_valid_json_parsing(monkeypatch):
     assert result.model_used == "qwen/qwen3.8-27b"
 
 
-def test_no_support_verdict_and_score_reach_api(monkeypatch):
-    text = "The town signed the Brindlefax Treaty in 1874."
-    monkeypatch.setenv("GROQ_API_KEY", "fixture-key")
-    monkeypatch.setenv("EVIDENCE_SEARCH_PROVIDER", "wikipedia")
-    monkeypatch.setattr("src.services.evidence_analysis.retrieve", lambda *_: ([], []))
-    mock_client = MagicMock()
-    mock_client.chat.completions.create.return_value = _mock_groq_response({"claims": [{"text": text}]})
-    with patch("groq.Groq", return_value=mock_client):
-        response = TestClient(create_app()).post("/api/v1/analyze-text", json={"text": text})
+FUTURE_CLAIM = "NASA has confirmed that the Sun will disappear for 24 hours in December 2026."
+PARIS_CLAIM = "Paris is the capital of France."
+FLAT_EARTH_CLAIM = "The Earth is flat."
+CHANDRAYAAN_CLAIM = "Chandrayaan-3 successfully landed near the Moon's south polar region on 23 August 2023."
+NEGATED_CLAIM = "Chandrayaan-3 did not land on the Moon."
 
-    assert response.status_code == 200
-    result = response.json()
-    assert result["claims"][0]["verdict"] == "fake"
-    assert result["claims"][0]["evidence_status"] == "no_evidence"
-    assert result["credibility_score_available"] is True
-    assert result["credibility_score"] == 0
-    mock_client.chat.completions.create.assert_called_once()
+PHASE_ONE_CASES = [
+    pytest.param(
+        FUTURE_CLAIM,
+        [], "unverified", "no_evidence", id="extraordinary-future-claim",
+    ),
+    pytest.param(
+        PARIS_CLAIM,
+        [("supports", "Paris is France's capital and seat of government.")],
+        "supported", "retrieved", id="paris",
+    ),
+    pytest.param(
+        FLAT_EARTH_CLAIM,
+        [("contradicts", "Earth is an oblate spheroid, bulging slightly at the equator.")],
+        "refuted", "retrieved", id="flat-earth",
+    ),
+    pytest.param(
+        CHANDRAYAAN_CLAIM,
+        [("supports", "Chandrayaan-3 landed near the Moon's south pole on August 23, 2023.")],
+        "supported", "retrieved", id="chandrayaan",
+    ),
+    pytest.param(
+        "The town signed the Brindlefax Treaty in 1874.",
+        [], "unverified", "no_evidence", id="empty-search",
+    ),
+    pytest.param(
+        "The North Pier closed for 18 hours on 2 September 2025.",
+        [("supports", "The North Pier closed for 18 hours on 2 September 2025."),
+         ("contradicts", "The North Pier remained open all day on 2 September 2025.")],
+        "unverified", "conflicting", id="conflicting-sources",
+    ),
+    pytest.param(
+        NEGATED_CLAIM,
+        [("contradicts", "Chandrayaan-3 landed on the Moon on 23 August 2023.")],
+        "refuted", "retrieved", id="explicit-negation",
+    ),
+    pytest.param(
+        "The Port Authority moved 18 ferries to Pier 4 on 2 September 2025.",
+        [("supports", "On 2 September 2025, the Port Authority moved 18 ferries to Pier 4.")],
+        "supported", "retrieved", id="date-quantity-entities",
+    ),
+]
+
+
+def _phase_one_api_response(monkeypatch, text, evidence):
+    monkeypatch.setenv("GROQ_API_KEY", "fixture-key")
+    monkeypatch.setenv("GROQ_MODEL", groq_service.GROQ_DEFAULT_MODEL)
+    monkeypatch.setenv("EVIDENCE_SEARCH_PROVIDER", "brave")
+    monkeypatch.setenv("BRAVE_SEARCH_API_KEY", "fixture-key")
+    candidates, assessments = [], []
+    for index, (relationship, passage) in enumerate(evidence, start=1):
+        domain = f"source-{index}.example.org"
+        candidates.append(Candidate(EvidenceSource(
+            title="Primary record", domain=domain, url=f"https://{domain}/record",
+            retrieved_at=datetime.now(timezone.utc), language="en", attribution="Fixture",
+        ), (passage,), source_role="primary"))
+        assessments.append({
+            "id": f"1.{index}", "passage": 0, "relationship": relationship, "source_role": "primary",
+            "directness": "strong", "quote": passage, "explanation": passage,
+        })
+    monkeypatch.setattr("src.services.evidence_analysis.retrieve", lambda *_: (candidates, []))
+    mock_client = MagicMock()
+    responses = [_mock_groq_response({"claims": [{"text": text.upper().rstrip(".")}]})]
+    if evidence:
+        responses.append(_mock_groq_response({"items": assessments}))
+    mock_client.chat.completions.create.side_effect = responses
+    with patch("groq.Groq", return_value=mock_client):
+        response = TestClient(create_app()).post("/api/v1/analyze-text", json={"text": text, "input_lang": "en"})
+
+    assert response.status_code == 200, response.text
+    calls = mock_client.chat.completions.create.call_args_list
+    assert len(calls) == (2 if evidence else 1)
+    assert calls[0].kwargs["reasoning_effort"] == "none"
+    assert calls[0].kwargs["response_format"] == {"type": "json_object"}
+    return response.json()
+
+
+@pytest.mark.parametrize(("text", "evidence", "verdict", "status"), PHASE_ONE_CASES)
+def test_phase_one_extraction_and_verdict_reach_api(monkeypatch, text, evidence, verdict, status):
+    result = _phase_one_api_response(monkeypatch, text, evidence)
+    assert len(result["claims"]) == 1
+    claim = result["claims"][0]
+    assert (claim["text"], claim["verdict"], claim["evidence_status"]) == (text, verdict, status)
+    decisive = verdict in {"supported", "refuted"}
+    assert result["credibility_score_available"] is decisive
+    assert claim["evidence_source_id"] == ("1.1" if decisive else None)
+    assert claim["evidence"] == (evidence[0][1] if decisive else "")
+    assert bool(claim["why_fake"]) is (verdict == "refuted")
 
 
 def test_groq_malformed_json(monkeypatch):
@@ -196,6 +275,64 @@ def test_groq_auth_error(monkeypatch):
         with pytest.raises(AnalysisServiceError) as exc:
             groq_analyze("Some news text")
     assert exc.value.code == "api_key_invalid"
+    mock_client.chat.completions.create.assert_called_once()
+
+
+@pytest.mark.parametrize("recovers", [True, False])
+def test_groq_connection_error_retries_once(monkeypatch, recovers):
+    import groq
+    import httpx
+
+    monkeypatch.setenv("GROQ_API_KEY", "fixture-key")
+    delay = MagicMock()
+    monkeypatch.setattr(groq_service, "time", SimpleNamespace(sleep=delay))
+    request = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+    error = groq.APIConnectionError(request=request)
+    client = MagicMock()
+    client.chat.completions.create.side_effect = [error, _mock_groq_response({"claims": []}) if recovers else error]
+    monkeypatch.setattr(groq, "Groq", lambda **_: client)
+
+    with groq_service.groq_completions() as (complete, _):
+        if recovers:
+            assert complete("Extract claims", {}, 100)[0] == {"claims": []}
+        else:
+            with pytest.raises(AnalysisServiceError) as exc:
+                complete("Extract claims", {}, 100)
+            assert (exc.value.code, exc.value.status_code) == ("groq_network_error", 503)
+
+    delay.assert_called_once_with(0.5)
+    assert client.chat.completions.create.call_count == 2
+
+
+def test_groq_windows_socket_denial_explains_block_without_retry(monkeypatch, caplog):
+    import groq
+    import httpx
+
+    monkeypatch.setenv("GROQ_API_KEY", "fixture-key")
+    request = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+    socket_error = PermissionError("Internal socket details")
+    socket_error.winerror = 10013
+    transport_error = httpx.ConnectError("Connection failed", request=request)
+    transport_error.__cause__ = socket_error
+    sdk_error = groq.APIConnectionError(request=request)
+    sdk_error.__cause__ = transport_error
+    client = MagicMock()
+    client.chat.completions.create.side_effect = sdk_error
+    monkeypatch.setattr(groq, "Groq", lambda **_: client)
+
+    response = TestClient(create_app()).post(
+        "/api/v1/analyze-text", json={"text": PARIS_CLAIM, "input_lang": "en"}
+    )
+
+    assert response.status_code == 503
+    body = response.json()
+    assert body["error"]["code"] == "groq_network_error"
+    assert "Windows blocked" in body["error"]["message"]
+    assert "PowerShell" in body["error"]["message"]
+    assert body["provider_operations"][0]["primary_failure_category"] == "connection_permission"
+    assert "WinError 10013" in caplog.text
+    assert "Internal socket details" not in caplog.text + response.text
+    client.chat.completions.create.assert_called_once()
 
 
 def test_groq_rate_limit(monkeypatch):
@@ -279,7 +416,8 @@ def test_ready_endpoint_has_provider_fields():
     data = res.json()
     assert data["primary_provider"] == "groq"
     assert "groq_configured" in data
-    assert "gemini_configured" not in data
+    assert "gemini_configured" in data
+    assert "openrouter_configured" not in data
     assert data["supported_languages"] == ["en", "ta", "hi"]
     assert data["supported_input_languages"] == ["en", "ta", "hi", "tanglish"]
 
@@ -333,3 +471,14 @@ def test_live_groq_hindi():
     result = groq_analyze("भारत के चंद्रयान-3 मिशन ने चंद्रमा के दक्षिणी ध्रुव पर सफलतापूर्वक लैंडिंग की।", output_lang="hi")
     assert result.summary
     assert result.language == "hi"
+
+
+@pytest.mark.live
+def test_live_groq_extracts_future_false_and_negated_claims(monkeypatch):
+    monkeypatch.setenv("EVIDENCE_SEARCH_PROVIDER", "off")
+    statements = (FUTURE_CLAIM, PARIS_CLAIM, FLAT_EARTH_CLAIM, CHANDRAYAAN_CLAIM, NEGATED_CLAIM)
+
+    result = groq_analyze(" ".join(statements), output_lang="en", input_lang="en")
+
+    assert {claim.text for claim in result.claims} == set(statements)
+    assert all(claim.verdict == "unverified" for claim in result.claims)

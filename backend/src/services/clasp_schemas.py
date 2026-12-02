@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from src.services.analysis_schemas import Claim, sanitize_text
+from src.services.analysis_schemas import Claim, LLMProvider, ProviderOperation, sanitize_text
 from src.services.evidence_schemas import Relationship
 from src.services.lang_utils import InputLanguage
 
@@ -37,6 +37,7 @@ class ClaspRequest(BaseModel):
     translations: dict[Language, ClaimText] = Field(default_factory=dict)
     perturbations: list[Perturbation] | None = Field(default=None, max_length=8)
     include_evidence: bool = True
+    pinned_provider: LLMProvider | None = None
 
     @field_validator("claim")
     @classmethod
@@ -108,6 +109,8 @@ class Metric(BaseModel):
 
 class ClaspReport(BaseModel):
     model: str
+    pinned_provider: LLMProvider | None = None
+    provider_operations: list[ProviderOperation] = Field(default_factory=list)
     evidence_provider: Literal["brave", "wikipedia"] | None = None
     evidence_enabled: bool
     original: ClaimView

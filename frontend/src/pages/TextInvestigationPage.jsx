@@ -10,6 +10,7 @@ import LanguageCards from '../components/LanguageCards.jsx';
 import WorkspaceHero from '../components/WorkspaceHero.jsx';
 import { useLanguage } from '../contexts/LanguageContext.jsx';
 import { useToast } from '../contexts/ToastContext.jsx';
+import { usePageRequestSignal } from '../contexts/usePageRequestSignal.js';
 import { analyzeText, detectAI, predict } from '../services/api.js';
 import { saveAnalysis } from '../services/history.js';
 import { SUPPORTED_LANGUAGES, t } from '../services/i18n.js';
@@ -57,6 +58,7 @@ export default function TextInvestigationPage() {
   const { lang } = useLanguage();
   const { addToast } = useToast();
   const navigate = useNavigate();
+  const requestSignal = usePageRequestSignal();
   const [text, setText] = useState('');
   const [inputLang, setInputLang] = useState('auto');
   const [outputLang, setOutputLang] = useState('auto');
@@ -87,14 +89,17 @@ export default function TextInvestigationPage() {
 
     setError(null);
     setProgress({ activeStep: 1, status: 'text_waiting' });
+    const signal = requestSignal();
     try {
       const resolvedLang = outputLang === 'auto' ? undefined : outputLang;
-      const analysis = await analyzeText(text, resolvedLang, undefined, inputLang);
+      const analysis = await analyzeText(text, resolvedLang, signal, inputLang);
+      if (signal.aborted) return;
       setProgress({ activeStep: 2, status: 'text_supplementary' });
       const [aiResult, mlResult] = await Promise.allSettled([
-        detectAI(input),
-        predict('fever_claim', input),
+        detectAI(input, signal),
+        predict('fever_claim', input, signal),
       ]);
+      if (signal.aborted) return;
 
       setProgress({ activeStep: 2, status: 'text_saving' });
       const entryId = saveAnalysis({
@@ -116,12 +121,13 @@ export default function TextInvestigationPage() {
       addToast('Investigation complete', 'success');
       navigate(`/results/${entryId}`);
     } catch (err) {
+      if (signal.aborted) return;
       setError({
         message: err?.message || 'Analysis failed. Please try again.',
         interpretation: err?.tanglish?.normalized_text,
       });
     } finally {
-      setProgress(null);
+      if (!signal.aborted) setProgress(null);
     }
   }
 

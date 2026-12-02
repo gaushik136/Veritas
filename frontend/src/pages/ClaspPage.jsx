@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, FlaskConical, Languages, LoaderCircle, Network, SearchCheck } from 'lucide-react'
 import AppShell from '../components/AppShell.jsx'
 import { evaluateClasp } from '../services/api.js'
+import { chatModelLabels } from '../services/reportData.js'
 import '../styles/clasp.css'
 
 const LANGUAGES = { en: 'English', ta: 'Tamil', hi: 'Hindi', tanglish: 'Tanglish' }
@@ -177,11 +178,11 @@ function Results({ report }) {
     <section className="clasp-results" aria-labelledby="clasp-results">
       <div className="clasp-section-heading">
         <h2 id="clasp-results">Evaluation results</h2>
-        <p>{report.model} · Evidence {report.evidence_enabled ? report.evidence_provider || 'provider unavailable' : 'off'}</p>
+        <p>{chatModelLabels(report.provider_operations).join(', ') || report.model} · Evidence {report.evidence_enabled ? report.evidence_provider || 'provider unavailable' : 'off'}</p>
       </div>
       {(report.issues.length > 0 || evidenceRateLimited) && (
         <p className="clasp-status" role="status">
-          Some checks are incomplete.{rateLimited && ' Groq rate-limited some comparisons.'}
+          Some checks are incomplete.{rateLimited && ' The chat provider rate-limited some comparisons.'}
           {evidenceRateLimited && ' A provider rate-limited some evidence checks.'} See the affected claim cards for details.
         </p>
       )}

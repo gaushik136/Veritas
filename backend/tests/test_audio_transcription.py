@@ -44,7 +44,14 @@ def test_transcribe_uses_whisper_and_preserves_requested_language(monkeypatch, l
         response = upload(wav_audio(), language=language)
 
     assert response.status_code == 200
-    assert response.json() == {"transcript": transcript, "language": language, "duration_seconds": 0.5}
+    data = response.json()
+    assert data["provider_operations"] == [{
+        "operation": "audio_transcription", "provider_used": "groq", "model_used": "whisper-large-v3",
+        "fallback_occurred": False, "primary_failure_category": None, "error_code": None,
+    }]
+    assert data["transcript"] == transcript
+    assert data["language"] == language
+    assert data["duration_seconds"] == 0.5
     kwargs = transcriptions.create.call_args.kwargs
     assert kwargs["model"] == "whisper-large-v3"
     assert kwargs["language"] == language
@@ -86,13 +93,18 @@ def test_stream_and_duration_limits(monkeypatch):
 
 def test_transcription_rate_limit(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-fixture-key")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
+    monkeypatch.setenv("LLM_FALLBACK_ENABLED", "true")
     upstream = httpx.Response(429, request=httpx.Request("POST", "https://example.test"))
-    with patch("groq.Groq") as groq_client:
+    with patch("groq.Groq") as groq_client, patch("google.genai.Client") as gemini_client:
         transcriptions = groq_client.return_value.__enter__.return_value.audio.transcriptions
         transcriptions.create.side_effect = groq.RateLimitError("limit", response=upstream, body=None)
         response = upload(wav_audio())
     assert response.status_code == 429
     assert response.json()["error"]["code"] == "transcription_rate_limited"
+    assert response.json()["provider_operations"][0]["fallback_occurred"] is False
+    gemini_client.assert_not_called()
 
 
 def test_transcription_without_a_key(monkeypatch):

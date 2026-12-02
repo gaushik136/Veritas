@@ -9,6 +9,18 @@ from pydantic import BaseModel, Field
 from src.services.evidence_schemas import EvidenceItem, EvidenceReport, EvidenceStatus
 
 
+LLMProvider = Literal["groq", "gemini"]
+
+
+class ProviderOperation(BaseModel):
+    operation: str
+    provider_used: LLMProvider
+    model_used: str
+    fallback_occurred: bool = False
+    primary_failure_category: str | None = None
+    error_code: str | None = None
+
+
 class Claim(BaseModel):
     text: str
     verdict: str  # "supported" | "refuted" | "fake" | "unverified"
@@ -16,6 +28,7 @@ class Claim(BaseModel):
     explanation: str = ""
     why_fake: str = ""
     evidence: str = ""
+    evidence_source_id: str | None = None
     language: str | None = None
     evidence_status: EvidenceStatus | None = None
     evidence_items: list[EvidenceItem] = Field(default_factory=list)
@@ -49,6 +62,7 @@ class ClaimAnalysisResult(BaseModel):
     evidence_report: EvidenceReport | None = None
     credibility_score_available: bool | None = None
     tanglish: TanglishNormalization | None = None
+    provider_operations: list[ProviderOperation] = Field(default_factory=list)
 
 
 class AnalysisServiceError(Exception):
@@ -56,6 +70,7 @@ class AnalysisServiceError(Exception):
         super().__init__(message)
         self.code = code
         self.status_code = status_code
+        self.provider_operations: list[ProviderOperation] = []
 
 
 def load_env_fallback() -> None:

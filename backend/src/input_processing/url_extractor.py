@@ -3,12 +3,14 @@ from __future__ import annotations
 import ipaddress
 import re
 import socket
+from contextlib import closing
 from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlparse
 
 from src.services.lang_utils import detect_language
 
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024  # 2MB
+MAX_ARTICLE_CHARS = 8000
 REQUEST_TIMEOUT = 12  # seconds
 MAX_REDIRECTS = 5
 
@@ -93,64 +95,48 @@ def extract_article(url: str) -> ExtractionResult:
         "Accept-Language": "en-US,en;q=0.9,ta;q=0.8,hi;q=0.8",
     }
 
-    session = requests.Session()
-    resp = None
+    raw_html = bytearray()
     try:
-        for _ in range(MAX_REDIRECTS + 1):
-            resp = session.get(
-                current_url,
-                headers=headers,
-                timeout=REQUEST_TIMEOUT,
-                stream=True,
-                allow_redirects=False,
-            )
-            if resp.status_code in (301, 302, 303, 307, 308) and resp.headers.get("location"):
-                next_url = urljoin(current_url, resp.headers["location"])
-                current_url = _validate_url(next_url)
-                resp.close()
-                continue
-            break
-        else:
-            raise URLExtractionError("too_many_redirects", "The URL redirected too many times.", 422)
-    except URLExtractionError:
-        raise
-    except requests.exceptions.ConnectionError:
-        raise URLExtractionError("connection_failed", "Could not connect to the specified URL. Please check the domain.", 422)
+        with closing(requests.Session()) as session:
+            for _ in range(MAX_REDIRECTS + 1):
+                with closing(session.get(
+                    current_url, headers=headers, timeout=REQUEST_TIMEOUT, stream=True, allow_redirects=False,
+                )) as response:
+                    if response.status_code in (301, 302, 303, 307, 308) and response.headers.get("location"):
+                        current_url = _validate_url(urljoin(current_url, response.headers["location"]))
+                        continue
+
+                    if response.status_code == 404:
+                        raise URLExtractionError("not_found", "The article or page was not found (HTTP 404).", 422)
+                    if response.status_code in (401, 403):
+                        raise URLExtractionError("forbidden", f"Access to this website is restricted or protected (HTTP {response.status_code}).", 422)
+                    if response.status_code == 429:
+                        raise URLExtractionError("rate_limited", "The target website rate-limited requests (HTTP 429). Try pasting the article text directly.", 422)
+                    if response.status_code >= 400:
+                        raise URLExtractionError("http_error", f"The server returned an HTTP {response.status_code} error.", 422)
+
+                    content_type = response.headers.get("content-type", "").lower()
+                    if "html" not in content_type and "text" not in content_type:
+                        raise URLExtractionError("not_html", "The URL does not point to an HTML webpage.", 422)
+
+                    # Requests supplies a Latin-1 default for text without an HTTP charset.
+                    # Let the HTML parser detect the encoding in that case.
+                    encoding = response.encoding if re.search(r";\s*charset\s*=", content_type) else None
+                    for chunk in response.iter_content(chunk_size=16384):
+                        raw_html.extend(chunk[:MAX_RESPONSE_BYTES + 1 - len(raw_html)])
+                        if len(raw_html) > MAX_RESPONSE_BYTES:
+                            break
+                    break
+            else:
+                raise URLExtractionError("too_many_redirects", "The URL redirected too many times.", 422)
     except requests.exceptions.Timeout:
-        raise URLExtractionError("timeout", "The website took too long to respond (timeout).", 422)
-    except Exception as exc:
-        raise URLExtractionError("fetch_failed", f"Failed to fetch URL: {str(exc)[:100]}", 422)
+        raise URLExtractionError("timeout", "The website took too long to respond (timeout).", 422) from None
+    except requests.exceptions.ConnectionError:
+        raise URLExtractionError("connection_failed", "Could not connect to or finish reading the specified URL.", 422) from None
+    except requests.exceptions.RequestException:
+        raise URLExtractionError("fetch_failed", "Could not fetch the article from the specified URL.", 422) from None
 
-    assert resp is not None
-    if resp.status_code == 404:
-        raise URLExtractionError("not_found", "The article or page was not found (HTTP 404).", 422)
-    if resp.status_code in (401, 403):
-        raise URLExtractionError("forbidden", f"Access to this website is restricted or protected (HTTP {resp.status_code}).", 422)
-    if resp.status_code == 429:
-        raise URLExtractionError("rate_limited", "The target website rate-limited requests (HTTP 429). Try pasting the article text directly.", 422)
-    if resp.status_code >= 400:
-        raise URLExtractionError("http_error", f"The server returned an HTTP {resp.status_code} error.", 422)
-
-    content_type = resp.headers.get("content-type", "")
-    if "html" not in content_type.lower() and "text" not in content_type.lower():
-        raise URLExtractionError("not_html", "The URL does not point to an HTML webpage.", 422)
-
-    chunks = []
-    total = 0
-    for chunk in resp.iter_content(chunk_size=16384):
-        chunks.append(chunk)
-        total += len(chunk)
-        if total > MAX_RESPONSE_BYTES:
-            break
-    raw_html = b"".join(chunks)
-
-    encoding = resp.encoding or "utf-8"
-    try:
-        html = raw_html.decode(encoding, errors="replace")
-    except Exception:
-        html = raw_html.decode("utf-8", errors="replace")
-
-    soup = BeautifulSoup(html, "html.parser")
+    soup = BeautifulSoup(bytes(raw_html[:MAX_RESPONSE_BYTES]), "html.parser", from_encoding=encoding)
 
     for tag in soup(["script", "style", "nav", "header", "footer", "aside", "form", "button", "iframe", "svg"]):
         tag.decompose()
@@ -211,8 +197,13 @@ def extract_article(url: str) -> ExtractionResult:
         body = soup.find("body")
         text = body.get_text("\n", strip=True) if body else ""
 
-    text = re.sub(r"\n{3,}", "\n\n", text)
-    text = text[:8000].strip()
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    warnings = []
+    if len(raw_html) > MAX_RESPONSE_BYTES:
+        warnings.append("The webpage exceeded the download limit. Extraction used only the beginning of the page.")
+    if len(text) > MAX_ARTICLE_CHARS:
+        warnings.append(f"Only the first {MAX_ARTICLE_CHARS:,} characters of the article are available for analysis.")
+        text = text[:MAX_ARTICLE_CHARS].rstrip()
 
     if len(text) < 50:
         raise URLExtractionError(
@@ -234,5 +225,5 @@ def extract_article(url: str) -> ExtractionResult:
         published_date=published_date,
         text=text,
         language=detected_lang,
-        warnings=[],
+        warnings=warnings,
     )

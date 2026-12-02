@@ -31,10 +31,17 @@ export const EVIDENCE_ISSUES = {
   search_access_denied: 'The search provider rejected access. Check the server configuration.',
   search_failed: 'The search provider could not complete the lookup.',
   search_invalid_response: 'The search provider returned an unreadable response.',
-  assessment_failed: 'Groq could not assess the retrieved passages.',
-  assessment_rate_limited: 'Groq rate-limited the evidence assessment.',
+  assessment_failed: 'The chat provider could not assess the retrieved passages.',
+  assessment_rate_limited: 'The chat provider rate-limited the evidence assessment.',
   assessment_incomplete: 'Some retrieved passages could not be assessed.',
 };
+
+export function chatModelLabels(operations) {
+  if (!Array.isArray(operations)) return [];
+  return [...new Set(operations
+    .filter(operation => operation && !operation.error_code && operation.model_used)
+    .map(operation => `${operation.provider_used === 'gemini' ? 'Gemini' : 'Groq'} · ${operation.model_used}`))];
+}
 
 export function sourceUrl(value) {
   if (typeof value !== 'string') return null;
@@ -55,6 +62,15 @@ export function evidenceScore(entry) {
 export function normalizeClaim(claim) {
   const verdict = VERDICTS.has(claim.verdict) ? claim.verdict : 'unknown';
   const items = Array.isArray(claim.evidence_items) ? claim.evidence_items : [];
+  const evidenceItems = items.filter(item => item && typeof item.excerpt === 'string' && item.excerpt.trim()
+    && Object.hasOwn(RELATIONSHIPS, item.relationship) && sourceUrl(item.url));
+  const evidenceStatus = Object.hasOwn(EVIDENCE_STATES, claim.evidence_status) ? claim.evidence_status : null;
+  const decisiveRelationship = { supported: 'supports', refuted: 'contradicts' }[verdict];
+  const answerSource = evidenceStatus === 'retrieved' && decisiveRelationship
+    ? evidenceItems.find(item => item.relationship === decisiveRelationship && item.directness === 'strong'
+      && (claim.evidence_source_id ? item.id === claim.evidence_source_id
+        : item.excerpt === claim.evidence && item.explanation === claim.explanation))
+    : null;
   return {
     text: claim.text || claim.claim,
     language: claim.language,
@@ -62,10 +78,10 @@ export function normalizeClaim(claim) {
     confidence: claim.confidence_available === true ? percentage(claim.confidence) : null,
     explanation: claim.explanation,
     reason: claim.why_fake || claim.refutation_reason,
-    evidenceStatus: Object.hasOwn(EVIDENCE_STATES, claim.evidence_status) ? claim.evidence_status : null,
+    evidenceStatus,
     evidenceIssue: EVIDENCE_ISSUES[claim.evidence_issue],
-    evidenceItems: items.filter(item => item && typeof item.excerpt === 'string' && item.excerpt.trim()
-      && Object.hasOwn(RELATIONSHIPS, item.relationship) && sourceUrl(item.url)),
+    evidenceItems,
+    answerSource,
   };
 }
 

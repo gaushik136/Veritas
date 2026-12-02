@@ -15,5 +15,11 @@ services:
         sync: false # Set this in Render Dashboard under Environment
       - key: GROQ_MODEL
         value: qwen/qwen3.8-27b
+      - key: GEMINI_API_KEY
+        sync: false # Set this in Render Dashboard under Environment
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      - key: EVIDENCE_SEARCH_PROVIDER
+        value: wikipedia
       - key: PYTHON_VERSION
         value: 3.11.9

@@ -39,6 +39,7 @@ _LANG_TO_TESS = {
     "ta": "tam",
     "hi": "hin",
 }
+MAX_OCR_CHARS = 8000
 
 
 def _find_tesseract_cmd() -> str | None:
@@ -71,15 +72,8 @@ def _find_tessdata_dir() -> Path | None:
 
 
 def _available_tess_langs(tessdata_dir: Path | None) -> set[str]:
-    langs: set[str] = set()
-    if tessdata_dir and tessdata_dir.is_dir():
-        for p in tessdata_dir.glob("*.traineddata"):
-            langs.add(p.stem)
-    sys_tess = Path(r"C:\Program Files\Tesseract-OCR\tessdata")
-    if sys_tess.is_dir():
-        for p in sys_tess.glob("*.traineddata"):
-            langs.add(p.stem)
-    return langs
+    directory = tessdata_dir or Path(r"C:\Program Files\Tesseract-OCR\tessdata")
+    return {pack.stem for pack in directory.glob("*.traineddata")}
 
 
 def _preprocess_image(img: Image.Image) -> Image.Image:
@@ -133,16 +127,10 @@ def extract_text_from_image(
         packs = [code for code in ("eng", "tam", "hin") if code in avail]
         tess_lang = "+".join(packs) if packs else "eng"
 
-    config_parts = ["--oem 3", "--psm 6"]
     if tessdata_dir:
-        # Set TESSDATA_PREFIX env var — most reliable on Windows.
-        # Do NOT quote the path in --tessdata-dir; Tesseract parses it literally
-        # and quoting causes the quote char to be appended to the path itself.
-        tessdata_str = str(tessdata_dir).replace("\\", "/")
-        import os as _os
-        _os.environ["TESSDATA_PREFIX"] = tessdata_str
-        config_parts.append(f"--tessdata-dir {tessdata_str}")
-    config = " ".join(config_parts)
+        # Tesseract reads this path directly, including spaces on Windows.
+        os.environ["TESSDATA_PREFIX"] = str(tessdata_dir.resolve())
+    config = "--oem 3 --psm 6"
 
     try:
         with Image.open(io.BytesIO(image_bytes)) as raw_img:
@@ -180,9 +168,12 @@ def extract_text_from_image(
     warnings: list[str] = []
     if avg_conf is not None and avg_conf < 0.45 and text:
         warnings.append("Low OCR confidence — image may be blurry or low resolution.")
+    if len(text) > MAX_OCR_CHARS:
+        warnings.append(f"Only the first {MAX_OCR_CHARS:,} characters of the extracted text are available for analysis.")
+        text = text[:MAX_OCR_CHARS].rstrip()
 
     return OCRServiceResult(
-        text=text[:8000],
+        text=text,
         language=detected,
         confidence=avg_conf,
         engine=f"tesseract ({tess_lang})",

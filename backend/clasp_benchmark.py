@@ -1,16 +1,15 @@
-"""Run CLASP's labelled evaluation with the configured Groq and evidence providers."""
+"""Run CLASP's labelled evaluation with one pinned chat provider."""
 
 import argparse
 import json
 import time
 from pathlib import Path
 
-from src.services.analysis_schemas import AnalysisServiceError
+from src.services.analysis_schemas import AnalysisServiceError, LLMProvider
 from src.services.clasp_metrics import DEFINITE_POLARITIES, measure, resolved_verdict
 from src.services.clasp_schemas import ClaimView, ClaspReport, ClaspRequest
 from src.services.clasp_service import LANGUAGES, compare_sources, evaluate_clasp
 from src.services.evidence_retrieval import url_key
-from src.services.groq_service import groq_retry_delay
 from src.services.provider_manager import analyze_text, provider_status
 
 DATASET = Path(__file__).parent / "tests" / "data" / "clasp_evaluation.json"
@@ -50,17 +49,16 @@ def outcome(actual, expected):
 
 
 def analyze_baseline(request: ClaspRequest):
-    try:
-        return analyze_text(request.claim, output_lang="en", input_lang=request.input_lang)
-    except AnalysisServiceError as error:
-        if error.code != "rate_limited":
-            raise
-        time.sleep(groq_retry_delay(error))
-    return analyze_text(request.claim, output_lang="en", input_lang=request.input_lang)
+    return analyze_text(
+        request.claim, output_lang="en", input_lang=request.input_lang, pinned_provider=request.pinned_provider,
+    )
 
 
-def evaluate_case(case: dict, *, base_delay: float, completion_delay: float) -> tuple[dict, ClaspReport | None]:
+def evaluate_case(
+    case: dict, *, base_delay: float, completion_delay: float, pinned_provider: LLMProvider = "groq",
+) -> tuple[dict, ClaspReport | None]:
     request, gold = design(case)
+    request = request.model_copy(update={"pinned_provider": pinned_provider})
     source = case["source"]
     output = {
         "id": case["id"], "topic": case["topic"], "original_language": case["original_language"],
@@ -72,6 +70,7 @@ def evaluate_case(case: dict, *, base_delay: float, completion_delay: float) -> 
         output["baseline"] = {
             "claim_count": len(baseline.claims),
             "retrieval_status": baseline.evidence_report.status,
+            "provider_operations": [operation.model_dump() for operation in baseline.provider_operations],
             "claims": [
                 {"text": claim.text, "verdict": claim.verdict, "evidence_status": claim.evidence_status,
                  "evidence_issue": claim.evidence_issue} for claim in baseline.claims
@@ -82,15 +81,19 @@ def evaluate_case(case: dict, *, base_delay: float, completion_delay: float) -> 
             base_verdict = resolved_verdict(base_view)
             output["baseline"]["source_relationship"] = ground_relation(base_view.evidence, source["url"])
     except AnalysisServiceError as error:
-        output["baseline"] = {"error": error.code}
+        output["baseline"] = {
+            "error": error.code, "provider_operations": [operation.model_dump() for operation in error.provider_operations],
+        }
 
     time.sleep(base_delay)
     try:
         report = evaluate_clasp(request, min_completion_interval=completion_delay)
     except AnalysisServiceError as error:
         output["clasp_error"] = error.code
+        output["clasp_provider_operations"] = [operation.model_dump() for operation in error.provider_operations]
         report = None
     if report:
+        output["clasp_provider_operations"] = [operation.model_dump() for operation in report.provider_operations]
         original_evidence = report.original.evidence
         output["clasp_original"] = {
             "verdict": original_evidence.verdict if original_evidence else None,
@@ -164,8 +167,10 @@ def metrics(rows: list[dict]) -> dict:
 
 def aggregate(results: list[dict], config: dict, version: int) -> dict:
     rows = [row for case in results for row in case["variants"]]
+    pinned_provider = config.get("pinned_provider", "groq")
     return {
-        "dataset_version": version, "model": config["groq_model"], "evidence_provider": config["evidence_provider"],
+        "dataset_version": version, "model": config[f"{pinned_provider}_model"], "evidence_provider": config["evidence_provider"],
+        **({"pinned_provider": pinned_provider} if "pinned_provider" in config else {}),
         "cases": results, "metrics": metrics(rows),
         "by_language": {code: metrics([row for row in rows if row["gold"]["language"] == code]) for code in LANGUAGES},
         "by_arm": {
@@ -184,7 +189,8 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--case", action="append", help="Only run the named case IDs. Repeat to select several.")
     parser.add_argument("--delay", type=float, default=12, help="Seconds between cases and between baseline and CLASP.")
-    parser.add_argument("--completion-delay", type=float, default=8, help="Minimum seconds between CLASP Groq calls.")
+    parser.add_argument("--completion-delay", type=float, default=8, help="Minimum seconds between CLASP chat calls.")
+    parser.add_argument("--provider", choices=("groq", "openrouter"), default="groq", help="Pin the baseline and CLASP to this provider.")
     parser.add_argument("--snapshot", type=Path, help="Save the first CLASP response for visual review.")
     args = parser.parse_args()
     dataset = json.loads(args.dataset.read_text(encoding="utf-8"))
@@ -197,12 +203,17 @@ def main() -> None:
     if len({path.resolve() for path in paths}) != len(paths):
         parser.error("Use different files for the dataset, benchmark results and optional snapshot.")
     config = provider_status()
+    config["pinned_provider"] = args.provider
+    if not config[f"{args.provider}_configured"] or not config[f"{args.provider}_model"]:
+        parser.error("The pinned provider needs server-side credentials and a model.")
     results = []
     snapshot_saved = False
     for case in selected:
         if results:
             time.sleep(args.delay)
-        result, snapshot = evaluate_case(case, base_delay=args.delay, completion_delay=args.completion_delay)
+        result, snapshot = evaluate_case(
+            case, base_delay=args.delay, completion_delay=args.completion_delay, pinned_provider=args.provider,
+        )
         results.append(result)
         if snapshot and args.snapshot and not snapshot_saved:
             args.snapshot.write_text(snapshot.model_dump_json(indent=2) + "\n", encoding="utf-8")

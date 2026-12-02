@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from io import BytesIO
 import os
 import wave
 
-from src.services.analysis_schemas import AnalysisServiceError, load_env_fallback
+from src.services.analysis_schemas import AnalysisServiceError, ProviderOperation, load_env_fallback
 
 MAX_AUDIO_BYTES = 20 * 1024 * 1024
 MAX_AUDIO_SECONDS = 5 * 60
@@ -30,6 +30,7 @@ class AudioTranscript:
     transcript: str
     language: str
     duration_seconds: float
+    provider_operations: list[ProviderOperation] = field(default_factory=list)
 
 
 def _reject_external_resource(*_args):
@@ -99,6 +100,17 @@ def transcribe_audio(data: bytes, audio_format: str, language: str) -> AudioTran
 
     import groq
 
+    operation = ProviderOperation(
+        operation="audio_transcription", provider_used="groq", model_used=TRANSCRIPTION_MODEL,
+    )
+
+    def upstream_error(code, message, status, category):
+        operation.error_code = code
+        operation.primary_failure_category = category
+        error = AnalysisServiceError(code, message, status)
+        error.provider_operations = [operation]
+        return error
+
     try:
         with groq.Groq(api_key=api_key, timeout=60, max_retries=0) as client:
             result = client.audio.transcriptions.create(
@@ -109,15 +121,21 @@ def transcribe_audio(data: bytes, audio_format: str, language: str) -> AudioTran
                 temperature=0,
             )
     except groq.RateLimitError as exc:
-        raise AnalysisServiceError("transcription_rate_limited", "Transcription is rate limited. Wait a moment and try again.", 429) from exc
+        raise upstream_error("transcription_rate_limited", "Groq transcription is rate limited. Wait a moment and try again.", 429, "rate_limited") from exc
     except groq.APITimeoutError as exc:
-        raise AnalysisServiceError("transcription_timeout", "Transcription timed out. Please try again.", 504) from exc
-    except (groq.AuthenticationError, groq.PermissionDeniedError, groq.NotFoundError) as exc:
-        raise AnalysisServiceError("transcription_unavailable", "The transcription service is unavailable for this server.", 503) from exc
+        raise upstream_error("transcription_timeout", "Groq transcription timed out. Please try again.", 504, "timeout") from exc
+    except (groq.AuthenticationError, groq.PermissionDeniedError) as exc:
+        raise upstream_error("transcription_unavailable", "Groq rejected the transcription credentials or permissions.", 503, "authentication") from exc
+    except groq.NotFoundError as exc:
+        raise upstream_error("transcription_unavailable", "The configured Groq transcription model is unavailable.", 503, "model_not_found") from exc
+    except groq.APIConnectionError as exc:
+        raise upstream_error("transcription_failed", "VERITAS could not reach Groq transcription.", 502, "connection") from exc
     except groq.APIError as exc:
-        raise AnalysisServiceError("transcription_failed", "Transcription could not be completed. Please try again.", 502) from exc
+        raise upstream_error("transcription_failed", "Groq transcription could not be completed. Please try again.", 502, "upstream_error") from exc
 
     transcript = (result.text or "").strip()
     if not transcript:
-        raise AnalysisServiceError("no_speech", "No speech was transcribed. Try a recording with clearer speech.", 422)
-    return AudioTranscript(transcript=transcript, language=language, duration_seconds=duration)
+        error = AnalysisServiceError("no_speech", "No speech was transcribed. Try a recording with clearer speech.", 422)
+        error.provider_operations = [operation]
+        raise error
+    return AudioTranscript(transcript=transcript, language=language, duration_seconds=duration, provider_operations=[operation])

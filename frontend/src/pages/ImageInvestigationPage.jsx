@@ -6,6 +6,7 @@ import LanguageCards from '../components/LanguageCards.jsx';
 import WorkspaceHero, { ScanStatus } from '../components/WorkspaceHero.jsx';
 import { useLanguage } from '../contexts/LanguageContext.jsx';
 import { useToast } from '../contexts/ToastContext.jsx';
+import { usePageRequestSignal } from '../contexts/usePageRequestSignal.js';
 import { extractImage, analyzeText } from '../services/api.js';
 import { saveAnalysis } from '../services/history.js';
 import { percentage } from '../services/reportData.js';
@@ -19,6 +20,7 @@ export default function ImageInvestigationPage() {
   const { lang } = useLanguage();
   const { addToast } = useToast();
   const navigate = useNavigate();
+  const requestSignal = usePageRequestSignal();
   const fileInput = useRef(null);
   const [image, setImage] = useState(null);
   const [previewUnavailable, setPreviewUnavailable] = useState(false);
@@ -74,17 +76,19 @@ export default function ImageInvestigationPage() {
     setExtractError(null);
     setOcr(null);
     setOperation('extracting');
+    const signal = requestSignal();
     try {
-      const result = await extractImage(file);
+      const result = await extractImage(file, signal);
+      if (signal.aborted) return;
       if (result.extraction_status !== 'success' || !result.extracted_text?.trim()) {
         throw new Error(result.extraction_error || result.warnings?.[0] || 'No readable text was found in this image.');
       }
       setOcr(result);
       addToast('Text extracted from image', 'success');
     } catch (error) {
-      setExtractError(error?.message || 'The image could not be processed.');
+      if (!signal.aborted) setExtractError(error?.message || 'The image could not be processed.');
     } finally {
-      setOperation(null);
+      if (!signal.aborted) setOperation(null);
     }
   }
 
@@ -92,9 +96,11 @@ export default function ImageInvestigationPage() {
     if (!ocr || busy) return;
     setAnalysisError(null);
     setOperation('analyzing');
+    const signal = requestSignal();
     try {
       const selectedLanguage = outputLang === 'auto' ? undefined : outputLang;
-      const analysis = await analyzeText(ocr.extracted_text, selectedLanguage);
+      const analysis = await analyzeText(ocr.extracted_text, selectedLanguage, signal);
+      if (signal.aborted) return;
       const entryId = saveAnalysis({
         inputType: 'image',
         inputPreview: `[Image: ${file.name}] ${ocr.extracted_text.slice(0, 150)}`,
@@ -107,9 +113,9 @@ export default function ImageInvestigationPage() {
       addToast('Investigation complete', 'success');
       navigate(`/results/${entryId}`);
     } catch (error) {
-      setAnalysisError(error?.message || 'The extracted text could not be analyzed.');
+      if (!signal.aborted) setAnalysisError(error?.message || 'The extracted text could not be analyzed.');
     } finally {
-      setOperation(null);
+      if (!signal.aborted) setOperation(null);
     }
   }
 

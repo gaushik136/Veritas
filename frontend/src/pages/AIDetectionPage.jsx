@@ -5,6 +5,7 @@ import WorkspaceHero, { ScanStatus } from '../components/WorkspaceHero.jsx';
 import { detectAI } from '../services/api.js';
 import { percentage } from '../services/reportData.js';
 import { useToast } from '../contexts/ToastContext.jsx';
+import { usePageRequestSignal } from '../contexts/usePageRequestSignal.js';
 import { AlertTriangle, Info, Loader2, ScanLine, RotateCcw, Bot, User, HelpCircle } from 'lucide-react';
 
 const MIN_CHARS = 80;
@@ -23,12 +24,14 @@ function ConfidenceBar({ label, value, color }) {
 
 export default function AIDetectionPage() {
   const { addToast } = useToast();
+  const requestSignal = usePageRequestSignal();
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
   async function handleDetect() {
+    if (loading) return;
     setError(null);
     setResult(null);
     if (text.trim().length < MIN_CHARS) {
@@ -36,14 +39,16 @@ export default function AIDetectionPage() {
       return;
     }
     setLoading(true);
+    const signal = requestSignal();
     try {
-      const data = await detectAI(text.trim());
+      const data = await detectAI(text.trim(), signal);
+      if (signal.aborted) return;
       setResult(data);
       addToast('Origin assessment complete', 'success');
     } catch (err) {
-      setError(err.message || 'Detection failed. Please try again.');
+      if (!signal.aborted) setError(err?.message || 'Detection failed. Please try again.');
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }
 

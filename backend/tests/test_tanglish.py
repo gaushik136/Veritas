@@ -244,7 +244,8 @@ def test_tanglish_uses_existing_multilingual_evidence_pipeline(api, monkeypatch,
         completion({"claims": [{"text": normalized, "query": queries["en"],
                                 "tamil_query": queries["ta"], "hindi_query": queries["hi"]}]}),
         completion({"items": [{"id": "1.1", "passage": 0, "relationship": "supports", "source_role": "secondary",
-                               "directness": "strong", "explanation": "The passage records the landing on that date."}]}),
+                               "directness": "strong", "quote": passages[evidence_language],
+                               "explanation": "The passage records the landing on that date."}]}),
     ]
     response = client.post("/api/v1/analyze-text", json={"text": "Chandrayaan-3 23 August 2023 la moon la land aachu"})
     assert response.status_code == 200, response.json()

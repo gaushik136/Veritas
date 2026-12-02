@@ -8,6 +8,8 @@ For the full architecture, API, configuration, privacy, and deployment guide, se
 
 ### Backend (FastAPI + Python)
 
+On Windows, run the backend from a regular PowerShell window with outbound HTTPS access to Groq.
+
 ```bash
 cd backend
 py -m venv .venv
@@ -109,16 +111,31 @@ Clients can send raw audio bytes as `application/octet-stream` to `POST /api/v1/
 |----------|----------|-------------|
 | `GROQ_API_KEY` | ✅ Yes | Groq API key |
 | `GROQ_MODEL` | No | Default: `qwen/qwen3.8-27b` |
+| `OPENROUTER_API_KEY` | For fallback | Server-side OpenRouter key |
+| `OPENROUTER_MODEL` | For fallback | Specific OpenRouter chat model ID that supports JSON object responses |
+| `OPENROUTER_BASE_URL` | No | Defaults to `https://openrouter.ai/api/v1` |
+| `LLM_PRIMARY_PROVIDER` | No | Defaults to `groq` |
+| `LLM_FALLBACK_ENABLED` | No | Defaults to `true` when both OpenRouter settings are present |
 | `EVIDENCE_SEARCH_PROVIDER` | No | `brave` for broad web coverage or `wikipedia` for encyclopedia extracts. A Brave key selects Brave when this setting is omitted. |
 | `BRAVE_SEARCH_API_KEY` | Brave only | Server-side key with access to the Brave Search LLM Context API. |
 
+### Chat provider fallback
+
+Each chat operation starts with Groq. A rate limit, temporary service error, dropped connection, or timeout can send that operation to the configured OpenRouter model. The next operation starts with Groq again. Both providers use JSON object responses, and VERITAS checks the configured OpenRouter model for response formatting support before sending chat data. OpenRouter can still reject a completion because of account permissions, quota, or endpoint availability. [OpenRouter model metadata](https://openrouter.ai/docs/api/api-reference/models/list-all-models-and-their-properties) · [OpenRouter provider routing](https://openrouter.ai/docs/guides/routing/provider-selection)
+
+The API includes `provider_operations` with the provider, model, fallback flag, and primary failure category for each chat operation. A failed operation also reports an error code. Groq Whisper remains the audio transcription provider. Reviewed audio transcripts can use chat fallback during claim analysis.
+
+CLASP API requests can set `pinned_provider` to `groq` or `openrouter`. The benchmark pins both its baseline and CLASP to one provider. Use `clasp_benchmark.py --provider openrouter` to select OpenRouter explicitly. The benchmark defaults to Groq.
+
+OpenRouter `:free` variants have per-minute and daily caps. Check the current limits for the selected model and account. [OpenRouter free-model limits](https://openrouter.ai/collections/free-models)
+
 ### Evidence retrieval
 
-Text, URL, Image and Audio investigations all submit text to the existing analysis endpoint. Groq extracts factual claims in the original language. The configured search provider retrieves passages and attribution for those claims, and Groq assesses each retrieved source separately. Tamil and Hindi searches can also use an English query to broaden coverage.
+Text, URL, Image and Audio investigations all submit text to the existing analysis endpoint. The chat model extracts factual claims in the original language. The configured search provider retrieves passages and attribution for those claims, and the chat model assesses each retrieved source separately. Tamil and Hindi searches can also use an English query to broaden coverage.
 
-Set `EVIDENCE_SEARCH_PROVIDER=wikipedia` in `backend/.env` to use Wikimedia without a separate key. Its encyclopedia extracts are attributed as secondary sources. Use Brave for broader coverage, including first-hand sources. If retrieval is unconfigured or fails, the report shows the corresponding state and unresolved claims stay uncertain. Search providers receive claim-derived queries, and Groq receives the retrieved passages for assessment.
+Set `EVIDENCE_SEARCH_PROVIDER=wikipedia` in `backend/.env` to use Wikimedia without a separate key. Its encyclopedia extracts are attributed as secondary sources. Use Brave for broader coverage, including first-hand sources. If retrieval is unconfigured or fails, the report shows the corresponding state and unresolved claims stay uncertain. Search providers receive claim-derived queries, and the chat provider receives the retrieved passages for assessment.
 
-The analysis response includes `evidence_report`, `evidence_status`, and `evidence_items`. Direct evidence from qualifying first-hand sources or Wikipedia can support or refute a claim. If a completed review finds no supporting evidence and yields no direct refutation, the verdict is `fake`. Its evidence status is `no_evidence` for an empty search and `no_support` when retrieved passages provide no support. Conflicting evidence, weak support, and incomplete checks leave the claim uncertain. The overall percentage measures the share of claims supported and is available when all claims have been resolved under these rules. Clients should check `credibility_score_available` and `confidence_available` before displaying the legacy numeric fields. Publication dates are included when the provider supplies them. Retrieved passages are saved in the browser with each report.
+The analysis response includes `evidence_report`, `evidence_status`, and `evidence_items`. Direct evidence from qualifying first-hand sources or Wikipedia can support or refute a claim. Empty search results, limited or conflicting evidence, and failed retrieval all leave a claim Unverified. The evidence status identifies which condition occurred. The overall percentage measures the share of claims supported and is available when every claim is supported or refuted. Clients should check `credibility_score_available` and `confidence_available` before displaying the legacy numeric fields. Publication dates are included when the provider supplies them. Retrieved passages are saved in the browser with each report.
 
 ### Tanglish input
 

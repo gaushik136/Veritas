@@ -6,6 +6,7 @@ import LanguageCards from '../components/LanguageCards.jsx';
 import WorkspaceHero, { ScanStatus } from '../components/WorkspaceHero.jsx';
 import { useLanguage } from '../contexts/LanguageContext.jsx';
 import { useToast } from '../contexts/ToastContext.jsx';
+import { usePageRequestSignal } from '../contexts/usePageRequestSignal.js';
 import { extractUrl, analyzeText } from '../services/api.js';
 import { saveAnalysis } from '../services/history.js';
 import { SUPPORTED_LANGUAGES, t } from '../services/i18n.js';
@@ -20,6 +21,7 @@ export default function URLInvestigationPage() {
   const { lang } = useLanguage();
   const { addToast } = useToast();
   const navigate = useNavigate();
+  const requestSignal = usePageRequestSignal();
   const [url, setUrl] = useState('');
   const [outputLang, setOutputLang] = useState('auto');
   const [operation, setOperation] = useState(null);
@@ -55,17 +57,19 @@ export default function URLInvestigationPage() {
       return;
     }
     setOperation('extracting');
+    const signal = requestSignal();
     try {
-      const result = await extractUrl(value);
+      const result = await extractUrl(value, signal);
+      if (signal.aborted) return;
       if (result.extraction_status !== 'success' || !result.extracted_text?.trim()) {
         throw new Error(result.extraction_error || result.warnings?.[0] || 'No readable article text was found at this URL.');
       }
       setExtracted(result);
       addToast('Article extracted', 'success');
     } catch (error) {
-      setExtractError(error?.message || 'The article could not be extracted.');
+      if (!signal.aborted) setExtractError(error?.message || 'The article could not be extracted.');
     } finally {
-      setOperation(null);
+      if (!signal.aborted) setOperation(null);
     }
   }
 
@@ -73,9 +77,11 @@ export default function URLInvestigationPage() {
     if (!extracted || busy) return;
     setAnalysisError(null);
     setOperation('analyzing');
+    const signal = requestSignal();
     try {
       const selectedLanguage = outputLang === 'auto' ? undefined : outputLang;
-      const analysis = await analyzeText(extracted.extracted_text, selectedLanguage);
+      const analysis = await analyzeText(extracted.extracted_text, selectedLanguage, signal);
+      if (signal.aborted) return;
       const entryId = saveAnalysis({
         inputType: 'url',
         inputPreview: url.trim().slice(0, 200),
@@ -88,16 +94,16 @@ export default function URLInvestigationPage() {
       addToast('Investigation complete', 'success');
       navigate(`/results/${entryId}`);
     } catch (error) {
-      setAnalysisError(error?.message || 'The article could not be analyzed.');
+      if (!signal.aborted) setAnalysisError(error?.message || 'The article could not be analyzed.');
     } finally {
-      setOperation(null);
+      if (!signal.aborted) setOperation(null);
     }
   }
 
   return (
     <AppShell>
       <div className="frost-workspace frost-url">
-        <WorkspaceHero title={t('url_title', lang)} subtitle="Extract an article, read its full text and investigate the claims it makes." icon={Link2} />
+        <WorkspaceHero title={t('url_title', lang)} subtitle="Extract article text and investigate the claims it makes." icon={Link2} />
 
         <form className="frost-panel frost-url__source" onSubmit={handleExtract} noValidate>
           <label className="frost-field-label" htmlFor="investigation-url">Article URL</label>
@@ -147,7 +153,7 @@ export default function URLInvestigationPage() {
                 <div className="frost-reader__empty">
                   <span className="frost-icon frost-icon--large"><FileText size={29} /></span>
                   <strong>{extracting ? 'Reading the source article' : 'No article loaded yet'}</strong>
-                  <p>{extracting ? 'VERITAS is retrieving the readable text.' : 'The headline, source details and full extracted text will appear here.'}</p>
+                  <p>{extracting ? 'VERITAS is retrieving the readable text.' : 'The headline, source details and extracted text will appear here.'}</p>
                 </div>
                 {extracting && <ScanStatus>Extracting article content…</ScanStatus>}
               </>
